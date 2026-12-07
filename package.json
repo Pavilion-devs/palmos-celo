@@ -21,7 +21,6 @@
     "palmos:readiness": "node --import tsx src/cli/checkPusdReadiness.ts",
     "palmos:storage": "node --import tsx src/cli/manageStorage.ts",
     "palmos:postgres": "node --import tsx src/cli/managePostgres.ts",
-    "mcp:byreal": "node --import tsx src/mcp/byrealMcpServer.ts",
     "palmos:action-requests": "node --import tsx src/cli/reconcileActionRequests.ts",
     "palmos:action-lifecycle": "node --import tsx src/cli/reconcileNativeActionRequests.ts",
     "palmos:portfolio-snapshots": "node --import tsx src/cli/capturePortfolioSnapshots.ts",
@@ -50,7 +49,8 @@
     "spike:altana": "node --import tsx scripts/spikes/s1-altana.ts",
     "spike:x402": "node --import tsx scripts/spikes/s2-x402.ts",
     "spike:self": "node --import tsx scripts/spikes/s4-self.ts",
-    "self:register": "node --import tsx scripts/self-register.ts"
+    "self:register": "node --import tsx scripts/self-register.ts",
+    "mcp:palmos": "node --import tsx packages/mcp/src/index.ts"
   },
   "dependencies": {
     "@altananetwork/sdk": "^1.2.0",

@@ -1,8 +1,12 @@
 {
   "mcpServers": {
-    "palmos-byreal": {
+    "palmos": {
       "command": "node",
-      "args": ["--import", "tsx", "src/mcp/byrealMcpServer.ts"],
+      "args": [
+        "--import",
+        "tsx",
+        "packages/mcp/src/index.ts"
+      ],
       "env": {
         "PALMOS_API_URL": "http://localhost:4030"
       }

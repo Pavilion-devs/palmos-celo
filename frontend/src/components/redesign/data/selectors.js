@@ -233,9 +233,6 @@ export function selectActivityRows(transactions = []) {
       tx?.requestContext?.settlementExplorerUrl ??
       tx?.legacy?.transactionExplorerUrl ??
       buildTxExplorerUrl(txSignature(tx), tx?.value?.chainId ?? tx?.chainId),
-    // Mantle decision-log link: the on-chain record of this governed decision + outcome.
-    mantleTxUrl: tx?.mantle?.txUrl ?? tx?.mantleTxUrl ?? null,
-    mantleOutcome: tx?.mantle?.outcome ?? tx?.mantleOutcome ?? null,
   }))
 }
 
