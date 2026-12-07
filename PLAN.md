@@ -183,6 +183,18 @@ Throwaway scripts in `scripts/spikes/`, on mainnet with cents:
 - **S4:** Self: register one agent on mainnet (`linked` mode) → `SelfAgent.fetch` against a local `SelfAgentVerifier.auth()` route → read `req.agent.nullifier`.
 - **Done when:** each spike has a tx hash or a clear failure. Fallbacks are in §8.
 
+#### Phase 1 status (7 Dec 2026)
+Scripts: `scripts/spikes/` · run with `npm run spike:keys | spike:altana | spike:x402 | spike:self` (add `-- --live` to send mainnet txs; refuses without `LOOPS_ATTRIBUTION_CODE`). Results go to `scripts/spikes/out/` (gitignored). Needs Node 22: `~/.nvm/versions/node/v22.23.1`. Install with `npm install --legacy-peer-deps` (Umbra peer conflict until Phase 6).
+
+| Spike | Result so far | Still needed |
+|---|---|---|
+| **S1 Altana** | ✅ Read-only on mainnet works: client, wallet (EIP-7702, so the wallet address = owner key address), balances, relay fee list (CELO, USDC, USD₮, USA₮, EURm). **The first grant costs ≈ 22.6 CELO (≈ $1.10) Keystore registration, paid in CELO.** | Fund owner `0x8538…0E70` with **~30 CELO + ~2 USDC**, set the Loops code, run `--live` |
+| **S2 x402** | ✅ Local `@x402/express` seller on `eip155:42220` returns the 402 challenge. ✅ The Altana SDK source has Celo-specific v2 handling (`networkToChainId('celo') → 42220`, a comment about Celo facilitator `invalid_format` on v1 envelopes), so `fetchWithX402` targets Celo | `X402_API_KEY` + funded owner, run `--live` (tries EIP-3009 then Permit2) |
+| **S3 passkey admin (D1)** | ✅ **Resolved from SDK source:** `client.createPasskeyWallet({ name })` is browser-native WebAuthn (rpId = current host), with `recoverFromPasskey` on other devices. `createHeadlessPasskey()` exists for Node tests. **Decision: owner admin = browser passkey.** | Try it in the dashboard during Phase 4 |
+| **S4 Self** | ✅ `SelfAgentVerifier.auth()` against the **mainnet** registry turns away an unregistered agent: `401 {"error":"Agent not verified on-chain"}`. Per-human budget keyed on `nullifier` is wired | Register an agent with a real passport → `AGENT_SELF_PRIVATE_KEY` (+ `_2` for the same-human test) |
+| **ERC-8004** | ✅ **Altana auto-registers** a new wallet on Celo's 8004 registry after its first admin action, with our `{ name, description, endpoint }` record (`agentIdentity` option). That meets "register from the agent wallet". Checked in S1 `--live` output | — |
+| **Attribution** | ✅ `createClient({ appCode: [LOOPS_CODE, 'palmos'] })` → every `execute` carries `altana,<loops>,palmos`. S1 checks each hash with `verifyTx` | Loops code |
+
 ### Phase 2: Altana execution layer (Altana track)
 - `src/integrations/altana/*` (client, sessions, executor, walletProvider). New settlement mode `altana-celo`.
 - Route `request_asset_transfer` and `request_paid_service` through `execute` / `fetchWithX402` after the existing policy and approval steps.

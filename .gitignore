@@ -97,3 +97,6 @@ truefoundry-video-script.md
 truefoundry/
 scripts/clip.mjs
 scripts/shot-arch.mjs
+
+# Phase 1 spike results (tx hashes, quotes)
+scripts/spikes/out/
