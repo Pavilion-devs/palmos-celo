@@ -244,6 +244,22 @@ Scripts: `scripts/spikes/` · run with `npm run spike:keys | spike:altana | spik
 - Regenerate the demo snapshot for Celo.
 - **Done when:** a full click-through works on the live dashboard, and screenshots match the current design with Celo content.
 
+#### Phase 4 status (7 Dec 2026): core UI done and checked in the browser; 3 items left
+**Design rule kept:** no layout/style/motion changes to existing sections; new panels reuse the existing card, row, chip and button styles.
+
+| Piece | Where | Checked |
+|---|---|---|
+| Operator login: Sign-In With Ethereum (EIP-4361, Celo chain 42220) | `src/server/dashboard/auth/siws.ts` (`verifySignIn`, Solana SIWS kept) · `frontend/.../auth/WalletProviders.jsx` (EIP-6963 discovery + `window.ethereum`/MiniPay fallback, `personal_sign`) | `tests/siwe-auth.test.ts` (4) · Connect screen renders with Celo copy (browser pane has no wallet extension, so the real wallet click-through is still to do) |
+| **On-chain session panel** (grant with passkey, revoke, dev grant/revoke, caps, allowlist, expiry countdown, Celoscan links, attribution warning) | `frontend/.../SessionPanel.jsx` · `frontend/src/lib/altanaOwner.js` (browser passkey: `createPasskeyWallet` / `recoverFromPasskey`, grants a **public-only** session signer so PalmOS keeps the private half; Altana SDK lazy-loaded) · `GET /api/dashboard/altana/config` | Renders on the wallet page. Live passkey grant needs funds + Loops code |
+| Identity card (Self "human-backed" chip, Self agent + judge URL, proof expiry, per-human budget, Altana wallet, ERC-8004 NFT + owner check) | `frontend/.../AgentIdentityCard.jsx` (Overview + wallet page) · `useAgentIdentity` | Hidden until there is identity data (by design) |
+| "Turned away" feed (401 / 402 events) | `frontend/.../TurnedAwayCard.jsx` on Activity | ✅ Rendered with sample events (since removed) |
+| Celoscan links | `data/selectors.js` (0x hashes → Celoscan; prefers `settlementExplorerUrl`) | — |
+| **Celo onboarding** | `createAgentFromOnboarding` (`walletMode: 'altana-celo'`) · `ConnectAgentPanel.jsx` | ✅ Live: creates `walletBackend: altana`, chains `celo` + `eip155:42220`, USDC/USDT, vendor `palmos_celo_data`, **no Solana wallet / recovery phrase**. SDK `list_services` shows the Celo x402 service; `request_paid_service` before a grant → `altana.no_session` (honest stop) |
+| Landing copy | `landing/landingData.js`, `LandingHero`, `HowItWorks`, `WhyPalmos`, `LandingFooter`, `Capabilities`, `content.js` | ✅ Same sections and motion, Celo/Altana/Self/x402/ERC-8004 wording |
+| Policy editor | 0x recipients accepted on Celo chains | — |
+
+**Left in Phase 4:** (1) Celo portfolio reader (balances/holdings/portfolio value still come from the Solana reader, so they show $0 for Celo wallets); (2) Docs page content (`docs/DocsContent.jsx`) is still Solana/Byreal; (3) Settings "Network" toggle is still the Solana cluster switch. Plus the live passkey grant/revoke click-through once funded.
+
 ### Phase 5: Real job, named user, traction (25% of both scores)
 - Onboard **at least one named real user** (D2) whose agent does a real job through PalmOS on mainnet: buying data/compute on `buy` via x402 (counts as real use), and/or paying named payees in USDC/USDT under a weekly cap.
 - Invite other hackathon teams' agents to connect via `@getpalmos/agent`. An agent from another team with its own ERC-8004 identity counts as an independent user.

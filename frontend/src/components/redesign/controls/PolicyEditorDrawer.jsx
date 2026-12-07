@@ -11,6 +11,7 @@ const PRIVACY_OPTIONS = [
 // Base58, 32–44 chars — a cheap client-side check so we don't add obviously
 // broken addresses. The backend does the real PublicKey validation.
 const SOLANA_ADDRESS_RE = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/
+const EVM_ADDRESS_RE = /^0x[0-9a-fA-F]{40}$/
 
 function privacyOf(agent) {
   return agent?.privacyMode ?? agent?.policyConfig?.privacyMode ?? 'disabled'
@@ -155,13 +156,15 @@ function ListEditor({ label, hint, items, onChange, placeholder, normalize, empt
 
 // The keystone: add/remove the destinations this agent is allowed to send to.
 function DestinationsEditor({ recipients, chains, onChange }) {
-  const chainOptions = chains.length > 0 ? chains : ['solana-devnet', 'solana-mainnet']
+  const chainOptions = chains.length > 0 ? chains : ['celo', 'solana-mainnet']
   const [address, setAddress] = useState('')
   const [recipientLabel, setRecipientLabel] = useState('')
   const [chainId, setChainId] = useState(chainOptions[0])
 
   const trimmedAddress = address.trim()
-  const looksValid = SOLANA_ADDRESS_RE.test(trimmedAddress)
+  // Celo/EVM chains take 0x addresses; Solana chains take base58.
+  const isEvmChain = !String(chainId).startsWith('solana')
+  const looksValid = isEvmChain ? EVM_ADDRESS_RE.test(trimmedAddress) : SOLANA_ADDRESS_RE.test(trimmedAddress)
   const duplicate = recipients.some(
     (recipient) =>
       recipient.destinationAddress === trimmedAddress &&
@@ -276,7 +279,7 @@ function DestinationsEditor({ recipients, chains, onChange }) {
             </button>
           </div>
           {trimmedAddress && !looksValid ? (
-            <Warning>That doesn’t look like a valid Solana address.</Warning>
+            <Warning>{isEvmChain ? 'That doesn’t look like a valid 0x address.' : 'That doesn’t look like a valid Solana address.'}</Warning>
           ) : null}
           {duplicate ? (
             <Warning>That destination is already allowlisted on this chain.</Warning>
@@ -466,7 +469,7 @@ export function PolicyEditorDrawer({ agent, onClose, onSaved }) {
 
           <ListEditor
             label="Allowed assets"
-            hint="Symbols this agent may transfer (e.g. SOL, USDC, PUSD)."
+            hint="Symbols this agent may transfer (e.g. USDC, USDT on Celo)."
             items={assets}
             onChange={setAssets}
             placeholder="Add asset symbol"

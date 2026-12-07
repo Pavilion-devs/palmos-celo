@@ -133,7 +133,7 @@ function OperatorProfile() {
         <Row label="Role" sub="Owners can mutate + manage operators">
           <Pill>{operator?.role ?? '—'}</Pill>
         </Row>
-        <Row label="Wallet" sub="Your Sign-In With Solana identity" last>
+        <Row label="Wallet" sub="The wallet you sign in with" last>
           <span className="font-mono text-sm text-foreground">
             {operator?.walletAddress ? truncateAddress(operator.walletAddress) : '—'}
           </span>

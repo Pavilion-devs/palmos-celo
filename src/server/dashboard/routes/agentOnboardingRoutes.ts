@@ -78,9 +78,13 @@ export function registerAgentOnboardingRoutes(
         return
       }
 
-      const servicePayToAddress =
-        context.localServer?.payToAddress ??
-        context.env.PUSD_MERCHANT_WALLET?.trim()
+      // Celo (Altana): the agent's wallet is the owner's Altana smart wallet, granted later
+      // with a passkey. Vendors come from the Celo x402 catalog; their pay-to is the seller.
+      const isCelo = setup.walletMode === 'altana-celo'
+      const servicePayToAddress = isCelo
+        ? context.env.X402_SELLER_PAY_TO?.trim() || '0x0000000000000000000000000000000000000000'
+        : context.localServer?.payToAddress ??
+          context.env.PUSD_MERCHANT_WALLET?.trim()
       if (!servicePayToAddress) {
         res.status(400).json({
           ok: false,
@@ -100,17 +104,18 @@ export function registerAgentOnboardingRoutes(
           workspace: context.workspace,
           credentials: context.workspace.agentCredentialRegistry,
           serviceCatalog: await context.buildPalmosServiceCatalog(),
+          celoServiceCatalog: context.celoX402Catalog,
           registeredServices: await context.workspace.serviceRegistry.list(),
         },
         {
           ...setup,
-          walletMode: 'ows',
+          walletMode: isCelo ? 'altana-celo' : 'ows',
           solanaNetwork: readPusdNetworkFromEnv(context.env),
           organizationId:
             context.env.PALMOS_ORG_ID?.trim() || 'palmos_workspace_default',
           treasuryId:
             context.env.PALMOS_TREASURY_ID?.trim() || 'palmos_treasury_default',
-          owsImportPrivateKey: wantsImport
+          owsImportPrivateKey: wantsImport && !isCelo
             ? context.env.OWS_WALLET_PRIVATE_KEY?.trim()
             : undefined,
           servicePayToAddress,

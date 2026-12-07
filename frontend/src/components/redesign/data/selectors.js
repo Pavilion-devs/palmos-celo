@@ -204,7 +204,14 @@ function txSignature(tx) {
   return null
 }
 
+const EVM_TX_HASH = /^0x[0-9a-fA-F]{64}$/
+
 function buildTxExplorerUrl(signature, chainId) {
+  // Celo (Altana): 0x tx hashes → Celoscan. Celo is the only EVM chain PalmOS settles on.
+  if (typeof signature === 'string' && EVM_TX_HASH.test(signature)) {
+    const sepolia = String(chainId ?? '').includes('sepolia') || String(chainId ?? '').includes('11142220')
+    return `https://${sepolia ? 'celo-sepolia.blockscout.com' : 'celoscan.io'}/tx/${signature}`
+  }
   if (!signature || typeof signature !== 'string' || signature.length < 80) return null
   if (!SOLANA_BASE58.test(signature) || chainId === 'solana-local') return null
   const cluster = chainId === 'solana-devnet' ? '?cluster=devnet' : ''
@@ -221,7 +228,11 @@ export function selectActivityRows(transactions = []) {
     status: capitalize(tx?.status),
     tone: TX_STATUS_TONE[tx?.status] ?? 'pending',
     time: formatTime(tx?.updatedAt || tx?.createdAt),
-    txUrl: tx?.txExplorerUrl ?? buildTxExplorerUrl(txSignature(tx), tx?.value?.chainId ?? tx?.chainId),
+    txUrl:
+      tx?.txExplorerUrl ??
+      tx?.requestContext?.settlementExplorerUrl ??
+      tx?.legacy?.transactionExplorerUrl ??
+      buildTxExplorerUrl(txSignature(tx), tx?.value?.chainId ?? tx?.chainId),
     // Mantle decision-log link: the on-chain record of this governed decision + outcome.
     mantleTxUrl: tx?.mantle?.txUrl ?? tx?.mantleTxUrl ?? null,
     mantleOutcome: tx?.mantle?.outcome ?? tx?.mantleOutcome ?? null,

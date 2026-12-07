@@ -15,9 +15,10 @@ import { fetchDashboardApi } from '../../../useDashboardStore'
 
 // Default policy/setup for a freshly connected agent. The operator only names the
 // agent + picks a wallet option here; everything else uses sensible defaults.
-// The wallet choice drives provisioning: "create-new" mints a fresh OWS Solana
-// wallet; "connect-existing" links the operator's configured wallet. Both yield a
-// real, fundable Solana address (no demo/placeholder addresses).
+// Celo: the agent acts from the OWNER's Altana smart wallet through a session key granted
+// with the owner's passkey on the wallet page (spend cap + allowlist + expiry, on-chain).
+// "create-new" creates that wallet at grant time; "connect-existing" unlocks an existing one.
+// Until the grant, the agent is stopped (altana.no_session): never simulated settlement.
 function buildAgentSetup(name, walletChoice) {
   return {
     agentName: name,
@@ -25,13 +26,12 @@ function buildAgentSetup(name, walletChoice) {
     maxPerCall: '2.00',
     sessionBudget: '2.00',
     autoApproveUnder: '0.05',
-    allowedVendors: [
-      'palmos.intel.onchain_flow',
-      'palmos.research.defi_risk',
-      'palmos.ops.vendor_brief',
-    ],
+    // Celo x402 services (src/integrations/x402/celo.ts): the PalmOS market brief.
+    allowedVendors: ['palmos_celo_data'],
     managerAddress: '',
-    walletMode: walletChoice === 'connect-existing' ? 'ows-import' : 'ows',
+    // Both choices are Celo agents; the wallet itself is picked when the owner grants.
+    walletMode: 'altana-celo',
+    walletIntent: walletChoice,
   }
 }
 
@@ -40,13 +40,13 @@ const WALLET_OPTIONS = [
     id: 'create-new',
     icon: Plus,
     title: 'Create new wallet',
-    body: 'PalmOS provisions a fresh governed wallet for this agent.',
+    body: 'A new Altana smart wallet on Celo, secured by your passkey. You grant the agent a capped session.',
   },
   {
     id: 'connect-existing',
     icon: Link2,
     title: 'Connect existing',
-    body: 'Link a wallet you already control. The agent operates it under policy.',
+    body: 'Use your existing Altana wallet. Unlock it with your passkey and grant the agent a capped session.',
   },
 ]
 
@@ -312,8 +312,8 @@ export function ConnectAgentPanel({ onConnected }) {
             })}
           </div>
           <p className="mt-2 text-xs text-muted-foreground">
-            Wallet provisioning options finalize during setup — your agent connects
-            now.
+            Next, open the agent's wallet page and grant it a capped session with your
+            passkey. Until then the agent can't move funds.
           </p>
         </fieldset>
 

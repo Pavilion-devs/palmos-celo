@@ -14,6 +14,7 @@ import {
 import { Shell } from './Shell'
 import useDashboardTransactions from '../../hooks/useDashboardTransactions'
 import { selectActivityRows } from './data/selectors'
+import { TurnedAwayCard } from './TurnedAwayCard'
 
 const statusStyles = {
   executed: 'bg-lime/15 text-lime',
@@ -49,6 +50,7 @@ export function ActivityPage() {
 
   return (
     <Shell title="Activity">
+      <TurnedAwayCard />
       <section className="flex min-h-0 flex-1 flex-col rounded-3xl bg-panel p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex flex-col gap-1">
@@ -125,7 +127,7 @@ export function ActivityPage() {
                       href={o.txUrl}
                       target="_blank"
                       rel="noreferrer"
-                      title="View on Solscan"
+                      title="View on explorer"
                       className="text-muted-foreground transition-colors hover:text-lime"
                     >
                       <ExternalLink className="size-3.5" strokeWidth={2} aria-hidden="true" />

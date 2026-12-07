@@ -47,6 +47,8 @@ export type CreateAgentFromOnboardingDependencies = {
   workspace: AgentSpendWorkspace
   credentials: AgentCredentialRegistry
   serviceCatalog: PalmosServiceCatalog
+  // Celo x402 services an Altana (Celo) agent may buy; used when walletMode is 'altana-celo'.
+  celoServiceCatalog?: Record<string, { serviceId: string; vendorId: string; label: string; chainId: string }>
   registeredServices?: RegisteredPalmosServiceRecord[]
   now?: () => string
   createId?: (prefix: string) => string
@@ -177,6 +179,9 @@ function readWalletMode(_value: string | undefined): 'ops' {
 
 function readSettlementMode(value: string | undefined): AgentSettlementMode {
   const normalized = value?.trim().toLowerCase()
+  if (normalized === 'altana-celo' || normalized === 'altana' || normalized === 'celo') {
+    return 'altana-celo'
+  }
   if (normalized === '2' || normalized === 'ows') {
     return 'ows'
   }
@@ -212,18 +217,22 @@ export async function createAgentFromOnboarding(
     input.autoApproveUnder,
     '0.05',
   )
+  const settlementMode = readSettlementMode(input.walletMode)
+  const isCelo = settlementMode === 'altana-celo'
   const allowedVendors = buildVendorRules({
     allowedVendors: input.allowedVendors,
-    serviceCatalog: deps.serviceCatalog,
-    registeredServices: deps.registeredServices,
+    serviceCatalog: (isCelo ? deps.celoServiceCatalog ?? {} : deps.serviceCatalog) as PalmosServiceCatalog,
+    registeredServices: isCelo ? [] : deps.registeredServices,
     servicePayToAddress: input.servicePayToAddress,
   })
   // Target cluster drives the agent's rails. On mainnet we keep PUSD; on
   // devnet/local we expose SOL + USDC (PUSD has no devnet mint) so the rails
   // match the real fundable wallet instead of lying about mainnet/PUSD.
   const solanaNetwork = input.solanaNetwork ?? readPusdNetworkFromEnv()
-  const allowedAssets: string[] =
-    solanaNetwork === SOLANA_MAINNET_CHAIN_ID
+  // Celo (Altana) agents move USDC/USD₮ on Celo mainnet; chain ids cover both spellings agents send.
+  const allowedAssets: string[] = isCelo
+    ? ['USDC', 'USDT']
+    : solanaNetwork === SOLANA_MAINNET_CHAIN_ID
       ? [PUSD_SYMBOL]
       : ['SOL', 'USDC']
   const policyConfig: AgentPolicyTemplateInput = {
@@ -231,7 +240,7 @@ export async function createAgentFromOnboarding(
     organizationId: input.organizationId,
     environment: 'production',
     walletType: readWalletMode(input.walletMode),
-    allowedChains: [solanaNetwork],
+    allowedChains: isCelo ? ['celo', 'eip155:42220'] : [solanaNetwork],
     allowedAssets,
     allowedSignerClasses: ['multisig'],
     allowedVendors,
@@ -240,7 +249,6 @@ export async function createAgentFromOnboarding(
     sessionBudget,
     heartbeatTimeoutSeconds: 900,
   }
-  const settlementMode = readSettlementMode(input.walletMode)
   const created = await createAgentWallet(
     {
       kernel: deps.workspace.kernel,
@@ -271,7 +279,7 @@ export async function createAgentFromOnboarding(
       owsImportChain: settlementMode === 'ows' ? 'solana' : undefined,
     },
   )
-  const agent = await activateAgentWallet(
+  const activated = await activateAgentWallet(
     {
       agentRegistry: deps.workspace.agentRegistry,
       walletRegistry: deps.workspace.walletRegistry,
@@ -282,6 +290,14 @@ export async function createAgentFromOnboarding(
       targetState: 'active_limited',
     },
   )
+  // A Celo agent acts only through an Altana session the owner grants (passkey). Until then
+  // every action is stopped with altana.no_session: never a simulated settlement.
+  const agent = isCelo
+    ? { ...activated, walletBackend: 'altana' as const, settlementMode: 'altana-celo' as const }
+    : activated
+  if (isCelo) {
+    await deps.workspace.agentRegistry.put(agent)
+  }
   const { credential, token } = await createAgentCredential(
     {
       credentials: deps.credentials,

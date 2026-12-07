@@ -19,7 +19,7 @@ export default function LandingFooter() {
           <img src="/logo.png" alt="PalmOS" className="mb-4 h-7 w-auto" />
           <p className="max-w-xs text-xs tracking-tight text-white/50">
             Governed wallets for AI agents. Set limits, approve sensitive
-            actions, and audit every on-chain move — keys never leave OWS.
+            actions, and audit every on-chain move — on Celo, keys stay yours.
           </p>
         </div>
 

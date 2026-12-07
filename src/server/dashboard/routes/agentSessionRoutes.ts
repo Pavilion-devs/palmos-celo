@@ -95,6 +95,32 @@ export function registerAgentSessionRoutes(app: express.Express, context: Dashbo
     return { session: session ?? null, caps: session ? AltanaExecutor.describeCaps(session) : [] }
   }
 
+  /**
+   * What the browser needs to grant/revoke with the owner's passkey: the chain, the attribution
+   * codes every transaction must carry, the ERC-8004 record, and whether the dev path is enabled.
+   * No secrets.
+   */
+  app.get('/api/dashboard/altana/config', (req, res) => {
+    const identity = requireDashboardRole({ req, res, context, roles: ['owner', 'operator', 'viewer'] as never, operation: 'altana.config.read' })
+    if (!identity) return
+    const executor = context.altanaExecutor
+    if (!executor) {
+      res.json({ ok: true, enabled: false })
+      return
+    }
+    const { chainId, attributionCodes, explorerUrl, agentIdentity, devAdminPrivateKey, sessionSecretKey } = executor.config
+    res.json({
+      ok: true,
+      enabled: Boolean(sessionSecretKey),
+      chainId,
+      attributionCodes,
+      attributionReady: attributionCodes.some((c) => c.startsWith('celo_')),
+      explorerUrl,
+      agentIdentity,
+      devGrantEnabled: Boolean(devAdminPrivateKey),
+    })
+  })
+
   app.get('/api/dashboard/agents/:agentId/session', async (req, res) => {
     const ctx = await begin(req, res, 'agent.session.read', ['owner', 'operator', 'viewer'])
     if (!ctx) return

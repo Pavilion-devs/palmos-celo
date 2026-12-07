@@ -1,7 +1,7 @@
 /**
  * Landing copy + structured content for the dark/lime PalmOS landing page.
  * Adapted from the editorial template's `lib/data.ts`, rewritten for PalmOS:
- * governed agent wallets (OWS keys, PUSD settlement, Byreal swaps, Mantle identity).
+ * governed agent wallets on Celo (Altana session keys, Self Agent ID, x402, ERC-8004).
  */
 
 export const WAITLIST_URL = 'https://tally.so/r/aQva1q'
@@ -22,33 +22,33 @@ export const steps = [
     step: 'Step 01',
     title: 'Provision a wallet',
     description:
-      'Spin up a non-custodial wallet for your agent in one click. Keys are generated and held in OWS vaults — never exposed to the agent, or to you.',
+      'Create an Altana smart wallet on Celo secured by your passkey. You keep the admin key; the agent only ever gets a scoped session key.',
   },
   {
     step: 'Step 02',
     title: 'Set the policy',
     description:
-      'Define spend caps, allowed vendors, and escalation thresholds in a live editor. The policy is enforced the moment you save.',
+      'Grant a session with a spend cap, a contract allowlist and an expiry — enforced on-chain — then layer PalmOS limits and approvals on top.',
   },
   {
     step: 'Step 03',
     title: 'Agent executes',
     description:
-      'The agent reads live wallet state and acts within policy — transfers, swaps, payments — proposing transactions your vault signs.',
+      'Human-backed agents (Self Agent ID) pay for what the job needs over x402 and move stablecoins — inside both your policy and the on-chain cap.',
   },
   {
     step: 'Step 04',
     title: 'Govern & audit',
     description:
-      'Sensitive moves escalate to you for approval. Every decision — auto, approved, or blocked — lands in an immutable on-chain log.',
+      'Sensitive moves escalate to you. Every outcome — settled, blocked, or stopped on-chain — is tagged and verifiable. Revoke in one transaction.',
   },
 ]
 
 /** Settlement targets rendered in the Step 04 visual. */
 export const settlementRails = [
-  { name: 'Solana · PUSD', note: 'Primary settlement rail', primary: true },
-  { name: 'Mantle', note: 'Identity + decision log', primary: false },
-  { name: 'Byreal', note: 'Cross-chain swap routing', primary: false },
+  { name: 'Celo · USDC / USD₮', note: 'Primary settlement rail', primary: true },
+  { name: 'x402', note: 'Pay-per-request, Celo facilitator', primary: false },
+  { name: 'ERC-8004', note: 'On-chain agent identity', primary: false },
 ]
 
 /** Capability cards (replaces the template's prompt library). */
@@ -58,25 +58,25 @@ export const capabilities = [
     category: 'Payments',
     title: 'Governed payments',
     description:
-      'Agents settle PUSD within policy. Spend caps, vendor allowlists, and per-call limits are checked before anything leaves the wallet.',
+      'Agents pay in USDC on Celo within policy. Spend caps, vendor allowlists and per-call limits are checked before anything leaves the wallet.',
     icon: 'Wallet',
     badge: null,
   },
   {
     index: '02',
-    category: 'Privacy',
-    title: 'Private settlement',
+    category: 'Self Agent ID',
+    title: 'Human-backed agents',
     description:
-      'Umbra stealth transfers keep counterparties and amounts off the public ledger — while staying fully auditable to you.',
-    icon: 'EyeOff',
+      'Only agents a real, unique person stands behind are served. Limits are per human: every agent from one passport shares one budget.',
+    icon: 'BadgeCheck',
     badge: null,
   },
   {
     index: '03',
-    category: 'Byreal',
-    title: 'Cross-chain swaps',
+    category: 'x402',
+    title: 'Pay per request',
     description:
-      'Route swaps through Byreal on Solana. The agent proposes the trade; your vault signs it. No raw keys ever leave OWS.',
+      'Agents buy data and compute over x402 on Celo, straight from their Altana wallet — every payment checked against the session\'s on-chain cap.',
     icon: 'Repeat',
     badge: 'New',
   },
@@ -91,10 +91,10 @@ export const capabilities = [
   },
   {
     index: '05',
-    category: 'Mantle',
+    category: 'ERC-8004',
     title: 'On-chain identity',
     description:
-      'ERC-8004 agent identity plus an immutable decision log on Mantle. Provable autonomy, provable accountability.',
+      'Every agent wallet is registered on Celo\'s ERC-8004 registry, and every transaction carries an attribution tag. Provable, end to end.',
     icon: 'BadgeCheck',
     badge: null,
   },
@@ -115,7 +115,7 @@ export const features = [
     icon: 'Lock',
     title: 'Non-custodial by design',
     description:
-      'Keys live in OWS hardware-backed vaults. Agents get authority, never the private key — and you can revoke access at any time.',
+      'Your passkey holds the admin key; agents get a capped, expiring Altana session key — and one transaction revokes it.',
   },
   {
     icon: 'SlidersHorizontal',
@@ -133,24 +133,24 @@ export const features = [
     icon: 'Zap',
     title: 'Real settlement',
     description:
-      'Live on-chain settlement across Solana and Mantle from a single vault. Propose, approve, settle — in seconds.',
+      'Live settlement on Celo mainnet in stablecoins. Propose, approve, settle — and the chain enforces the ceiling.',
   },
 ]
 
 /** Trust strip: built-with rails + headline stats (replaces testimonials). */
 export const builtWith = [
-  'OWS',
-  'PUSD',
-  'Byreal',
-  'Mantle',
-  'Solana',
+  'Celo',
+  'Altana',
+  'Self',
+  'x402',
+  'ERC-8004',
+  'USDC',
   'XMTP',
-  'Umbra',
 ]
 
 export const stats = [
   { value: '0', label: 'Raw keys exposed to agents' },
-  { value: '2', label: 'Chains settled from one vault' },
+  { value: '2', label: 'Layers of limits: policy + chain' },
   { value: '100%', label: 'Decisions written on-chain' },
   { value: '24/7', label: 'Autonomous, always governed' },
 ]

@@ -75,7 +75,7 @@ export function RecentActivity({ status = 'idle', transactions = [] }) {
                     href={it.txUrl}
                     target="_blank"
                     rel="noreferrer"
-                    title="View on Solscan"
+                    title="View on explorer"
                     className="text-muted-foreground transition-colors hover:text-lime"
                   >
                     <ExternalLink className="size-3.5" strokeWidth={2} aria-hidden="true" />

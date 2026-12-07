@@ -18,7 +18,7 @@ export default function LandingHero() {
       <div className="relative z-10 flex flex-col items-center text-center">
         <div className="hero-anim-item animate-blur-in mb-8 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs tracking-tight text-white/70 backdrop-blur-md">
           <span className="size-1.5 rounded-full bg-lime shadow-[0_0_8px_#c6f94e]" />
-          Governed agent wallets · Byreal × Mantle
+          Governed agent wallets on Celo · Altana × Self
         </div>
 
         <h1 className="animate-blur-in stagger-1 mb-6 max-w-4xl text-balance text-4xl font-light tracking-tighter text-white md:text-6xl lg:text-7xl">
@@ -31,9 +31,9 @@ export default function LandingHero() {
         </h1>
 
         <p className="animate-blur-in stagger-2 mb-10 max-w-[600px] text-pretty text-base tracking-tight text-white/55 md:text-lg">
-          AI agent wallets with built-in controls. Set limits, approve sensitive
-          actions, and audit every on-chain move. Keys stay in OWS vaults — no
-          raw keys, ever.
+          AI agent wallets with built-in controls. Set limits the chain
+          enforces, approve sensitive actions, and serve only human-backed
+          agents. Your passkey keeps the keys.
         </p>
 
         <div className="animate-blur-in stagger-3 mb-24 flex flex-col items-center gap-3 sm:flex-row">

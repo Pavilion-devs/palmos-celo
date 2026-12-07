@@ -2,6 +2,7 @@ import { randomBytes } from 'crypto'
 import type express from 'express'
 import bs58 from 'bs58'
 import nacl from 'tweetnacl'
+import { getAddress, verifyMessage } from 'viem'
 import {
   OPERATOR_SESSION_COOKIE,
   buildDashboardAccessCookie,
@@ -58,6 +59,55 @@ function readRequestUri(req: express.Request): string {
   return host ? `${proto}://${host}` : 'https://app.getpalmos.xyz'
 }
 
+// Sign-In With Ethereum (EIP-4361) for Celo operators. Celo is EVM, so the operator signs in
+// with MetaMask / Rabby / MiniPay. Solana sign-in keeps working for existing operators.
+const SIWE_CHAIN_ID = 42220
+
+/** Checksummed 0x address, or undefined if `address` is not an EVM address. */
+export function normalizeEvmAddress(address: string): `0x${string}` | undefined {
+  if (!/^0x[0-9a-fA-F]{40}$/.test(address)) return undefined
+  try {
+    return getAddress(address)
+  } catch {
+    return undefined
+  }
+}
+
+function buildSiweMessage(input: {
+  address: string
+  nonce: string
+  uri: string
+  issuedAt: string
+}): string {
+  const domain = (() => {
+    try {
+      return new URL(input.uri).host
+    } catch {
+      return 'app.getpalmos.xyz'
+    }
+  })()
+  return [
+    `${domain} wants you to sign in with your Ethereum account:`,
+    input.address,
+    '',
+    'Sign in to the PalmOS operator dashboard. This request will not trigger a blockchain transaction or cost any gas.',
+    '',
+    `URI: ${input.uri}`,
+    'Version: 1',
+    `Chain ID: ${SIWE_CHAIN_ID}`,
+    `Nonce: ${input.nonce}`,
+    `Issued At: ${input.issuedAt}`,
+  ].join('\n')
+}
+
+/** Normalised nonce-store key + whether this is an EVM (SIWE) or Solana (SIWS) sign-in. */
+function readSignInAddress(address: string): { key: string; kind: 'evm' | 'solana' } | undefined {
+  const evm = normalizeEvmAddress(address)
+  if (evm) return { key: evm, kind: 'evm' }
+  if (decodePublicKey(address)) return { key: address, kind: 'solana' }
+  return undefined
+}
+
 function decodePublicKey(address: string): Uint8Array | undefined {
   try {
     const decoded = bs58.decode(address)
@@ -99,15 +149,18 @@ export function issueNonce(input: {
   const now = input.now ?? Date.now()
   const nonce = randomBytes(16).toString('hex')
   const issuedAt = new Date(now).toISOString()
-  const message = buildSiwsMessage({
-    address: input.address,
-    nonce,
-    uri: input.uri,
-    issuedAt,
-  })
+  const evmAddress = normalizeEvmAddress(input.address)
+  const message = evmAddress
+    ? buildSiweMessage({ address: evmAddress, nonce, uri: input.uri, issuedAt })
+    : buildSiwsMessage({
+        address: input.address,
+        nonce,
+        uri: input.uri,
+        issuedAt,
+      })
   const expiresAt = now + NONCE_TTL_MS
   // Overwrites any prior nonce for this address (a fresh request invalidates the old).
-  nonceStore.set(input.address, { nonce, message, expiresAt })
+  nonceStore.set(evmAddress ?? input.address, { nonce, message, expiresAt })
   return { nonce, message, expiresAt }
 }
 
@@ -161,6 +214,43 @@ export function verifySiws(input: {
   }
 
   return { ok: true, address: input.address }
+}
+
+/**
+ * Verify either sign-in kind. EVM: EIP-191 signature over the exact SIWE message issued for the
+ * outstanding nonce (single-use, consumed on any attempt). Solana: the existing SIWS check.
+ */
+export async function verifySignIn(input: {
+  address: string
+  signature: string
+  now?: number
+}): Promise<SiwsVerifyResult> {
+  const evmAddress = normalizeEvmAddress(input.address)
+  if (!evmAddress) {
+    return verifySiws(input)
+  }
+  const now = input.now ?? Date.now()
+  const stored = nonceStore.get(evmAddress)
+  if (!stored) {
+    return { ok: false, code: 'nonce_not_found' }
+  }
+  nonceStore.delete(evmAddress)
+  if (stored.expiresAt <= now) {
+    return { ok: false, code: 'nonce_expired' }
+  }
+  if (!/^0x[0-9a-fA-F]+$/.test(input.signature)) {
+    return { ok: false, code: 'invalid_signature' }
+  }
+  try {
+    const valid = await verifyMessage({
+      address: evmAddress,
+      message: stored.message,
+      signature: input.signature as `0x${string}`,
+    })
+    return valid ? { ok: true, address: evmAddress } : { ok: false, code: 'invalid_signature' }
+  } catch {
+    return { ok: false, code: 'invalid_signature' }
+  }
 }
 
 function truncateAddress(address: string): string {
@@ -278,15 +368,16 @@ export function registerAuthRoutes(
   // Issue a single-use nonce + the exact message the wallet must sign.
   app.get('/api/auth/nonce', (req, res) => {
     const address = readMaybeString(req.query.address)
-    if (!address || !decodePublicKey(address)) {
+    const signInAddress = address ? readSignInAddress(address) : undefined
+    if (!address || !signInAddress) {
       sendDashboardApiError(res, 400, {
         code: 'invalid_address',
-        message: 'A valid Solana wallet address is required.',
+        message: 'A valid wallet address (0x… for Celo, or Solana) is required.',
       })
       return
     }
 
-    const issued = issueNonce({ address, uri: readRequestUri(req) })
+    const issued = issueNonce({ address: signInAddress.key, uri: readRequestUri(req) })
     res.json({
       ok: true,
       nonce: issued.nonce,
@@ -308,7 +399,7 @@ export function registerAuthRoutes(
       return
     }
 
-    const verification = verifySiws({ address, signature })
+    const verification = await verifySignIn({ address, signature })
     if (!verification.ok) {
       sendDashboardApiError(res, 401, {
         code: verification.code,
@@ -317,7 +408,8 @@ export function registerAuthRoutes(
       return
     }
 
-    const upsert = await upsertOperatorByWallet({ context, address })
+    // Store the canonical form (checksummed for EVM) so the same wallet maps to one operator.
+    const upsert = await upsertOperatorByWallet({ context, address: verification.address })
     if (!upsert.ok) {
       sendDashboardApiError(res, 403, {
         code: upsert.code,
@@ -341,7 +433,9 @@ export function registerAuthRoutes(
         identity: auditIdentityFor(upsert.operator),
         action: 'operator.create',
         target: { type: 'operator', id: upsert.operator.operatorId },
-        summary: 'Operator created via Sign-In With Solana.',
+        summary: normalizeEvmAddress(verification.address)
+          ? 'Operator created via Sign-In With Ethereum (Celo).'
+          : 'Operator created via Sign-In With Solana.',
       })
     }
     await recordDashboardAudit({
@@ -349,7 +443,9 @@ export function registerAuthRoutes(
       identity: auditIdentityFor(upsert.operator),
       action: 'operator.signin',
       target: { type: 'operator', id: upsert.operator.operatorId },
-      summary: 'Operator signed in with Solana.',
+      summary: normalizeEvmAddress(verification.address)
+        ? 'Operator signed in with an Ethereum wallet (Celo).'
+        : 'Operator signed in with Solana.',
     })
 
     res.setHeader('Set-Cookie', session.cookie)

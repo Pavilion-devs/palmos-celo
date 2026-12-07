@@ -21,6 +21,9 @@ import { Shell } from './Shell'
 import { useAgentWallets } from '../../hooks/useAgentWallets'
 import useDashboardTransactions from '../../hooks/useDashboardTransactions'
 import { PolicyEditorDrawer } from './controls/PolicyEditorDrawer'
+import { SessionPanel } from './SessionPanel'
+import { AgentIdentityCard } from './AgentIdentityCard'
+import { useAgentIdentity } from '../../hooks/useCeloAgent'
 import {
   formatTokenAmount,
   formatUsd,
@@ -82,6 +85,7 @@ export function WalletDetailPage() {
   const controlRow = selectControlRows(agents).find((r) => r.agentId === agentId)
   const { transactions } = useDashboardTransactions(50, agentId)
   const activity = selectActivityRows(transactions)
+  const { identity } = useAgentIdentity(agentId)
 
   if (status === 'loading') {
     return (
@@ -122,7 +126,7 @@ export function WalletDetailPage() {
   }
 
   const agent = snap.agent
-  const address = snap.portfolio?.address || ''
+  const address = agent.altanaWalletAddress || snap.portfolio?.address || ''
   const positions = (snap.portfolio?.positions ?? []).filter(
     (p) => Number(p.quantity) > 0 || Number(p.value) > 0,
   )
@@ -166,7 +170,11 @@ export function WalletDetailPage() {
                 </div>
               ) : null}
               <span className="font-mono text-xs text-muted-foreground">
-                {agent.settlementMode === 'ows' ? 'OWS self-custody' : agent.settlementMode}
+                {agent.settlementMode === 'altana-celo'
+                  ? 'Altana smart wallet · Celo'
+                  : agent.settlementMode === 'ows'
+                    ? 'OWS self-custody'
+                    : agent.settlementMode}
                 {agent.firstConnectedAt ? ' · online' : ' · not yet connected'}
               </span>
             </div>
@@ -251,6 +259,12 @@ export function WalletDetailPage() {
         </section>
       </div>
 
+      {/* On-chain authority (Altana session) + identity (ERC-8004, Self Agent ID) */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <SessionPanel agentId={agent.agentId} />
+        <AgentIdentityCard agentName={agent.displayName} identity={identity} />
+      </div>
+
       {/* Activity */}
       <section className="rounded-3xl bg-panel p-6">
         <h3 className="text-lg font-semibold tracking-tight text-foreground">Activity</h3>
@@ -286,7 +300,7 @@ export function WalletDetailPage() {
                         href={it.txUrl}
                         target="_blank"
                         rel="noreferrer"
-                        title="View on Solscan"
+                        title={it.txUrl.includes('celoscan') ? 'View on Celoscan' : 'View on explorer'}
                         className="text-muted-foreground transition-colors hover:text-lime"
                       >
                         <ExternalLink className="size-3.5" strokeWidth={2} aria-hidden="true" />

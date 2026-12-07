@@ -70,7 +70,7 @@ export default function HowItWorks() {
                   <span className="mt-3 text-center font-mono text-xs leading-relaxed text-white/50">
                     Wallet provisioned
                     <br />
-                    keys in OWS
+                    passkey keeps the keys
                   </span>
                 </div>
               </div>
@@ -146,11 +146,11 @@ export default function HowItWorks() {
                 <div className="grid grid-cols-2 gap-3">
                   <div className="flex items-center justify-between border border-white/10 bg-white/5 p-3 backdrop-blur-md">
                     <span className="font-mono text-[10px] text-white/50">Signer</span>
-                    <span className="text-xs text-white">OWS vault</span>
+                    <span className="text-xs text-white">Altana session</span>
                   </div>
                   <div className="flex items-center justify-between border border-white/10 bg-white/5 p-3 backdrop-blur-md">
                     <span className="font-mono text-[10px] text-white/50">Route</span>
-                    <span className="text-xs text-lime">Byreal</span>
+                    <span className="text-xs text-lime">x402 · Celo</span>
                   </div>
                 </div>
               </div>

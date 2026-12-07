@@ -72,7 +72,7 @@ export default function Capabilities() {
           </h2>
           <p className="max-w-md text-sm tracking-tight text-white/50">
             Every capability runs inside your policy — proposed by the agent,
-            signed by your vault, logged on-chain.
+            capped on-chain, tagged and verifiable.
           </p>
         </div>
         <a

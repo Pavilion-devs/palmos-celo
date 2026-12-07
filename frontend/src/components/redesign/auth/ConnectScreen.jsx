@@ -1,5 +1,5 @@
 import { ArrowRight, ShieldCheck, Wallet } from 'lucide-react'
-import { useWallet } from '@solana/wallet-adapter-react'
+import { useWallet } from './walletContext'
 import { useOperatorSession } from '../../../hooks/useOperatorSession'
 
 function formatAddress(address) {
@@ -9,14 +9,13 @@ function formatAddress(address) {
 }
 
 // "Connect to PalmOS" front door (dark/lime). Replaces the retired passcode page.
-// Two steps: connect a Solana wallet, then sign the server nonce (SIWS). No forms.
+// Two steps: connect a wallet on Celo, then sign the server nonce (SIWE). No forms.
 export function ConnectScreen() {
-  const { wallets, select, connected, connecting, publicKey, wallet, disconnect } =
+  const { wallets, select, connected, connecting, address, wallet, disconnect } =
     useWallet()
   const { status, error, signIn } = useOperatorSession()
 
   const signing = status === 'signing'
-  const address = publicKey?.toBase58()
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-5 py-10 font-sans text-foreground antialiased">
@@ -32,7 +31,7 @@ export function ConnectScreen() {
             Connect to PalmOS
           </h1>
           <p className="mt-2 text-sm leading-6 text-muted-foreground">
-            Sign in with your Solana wallet. Your wallet is your login — no
+            Sign in with your Celo wallet. Your wallet is your login — no
             email, no password.
           </p>
         </div>
@@ -121,7 +120,7 @@ export function ConnectScreen() {
             })}
             {wallets.length === 0 && (
               <p className="rounded-[var(--radius-sm)] border border-hairline bg-panel-2 px-4 py-3 text-sm text-muted-foreground">
-                No Solana wallet detected. Install Phantom or Solflare to continue.
+                No wallet detected. Install MetaMask or Rabby, or open this page in MiniPay.
               </p>
             )}
           </div>

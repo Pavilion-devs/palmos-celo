@@ -62,7 +62,7 @@ export default function WhyPalmos() {
                     <Lock className="size-7" strokeWidth={1.75} />
                   </div>
                   <span className="font-mono text-[10px] uppercase tracking-widest text-lime">
-                    OWS vault
+                    Your passkey
                   </span>
                 </div>
                 <div className="flex flex-col items-center">

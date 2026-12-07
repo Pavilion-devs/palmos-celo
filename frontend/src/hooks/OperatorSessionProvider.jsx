@@ -1,12 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useWallet } from '@solana/wallet-adapter-react'
-import bs58 from 'bs58'
+import { useWallet } from '../components/redesign/auth/walletContext'
 import { fetchDashboardApi } from '../useDashboardStore'
 import { OperatorSessionContext } from './useOperatorSession'
 
-// Operator session state + the Sign-In With Solana (SIWS) dance. Lives inside the
-// wallet-adapter providers so signIn() can use the connected wallet to sign the
-// server nonce. See docs/operator-auth-plan.md §5.
+// Operator session state + the Sign-In With Ethereum (SIWE, EIP-4361) dance for Celo
+// operators. Lives inside <WalletProviders> so signIn() can use the connected wallet to sign
+// the server nonce.
 //
 // status:
 //   'loading'         — initial /api/auth/session check in flight
@@ -15,7 +14,7 @@ import { OperatorSessionContext } from './useOperatorSession'
 //   'authenticated'   — operator session active
 //   'error'           — last sign-in attempt failed (retryable)
 export function OperatorSessionProvider({ children }) {
-  const { publicKey, signMessage, disconnect } = useWallet()
+  const { address: walletAddress, signMessage, disconnect } = useWallet()
   const [operator, setOperator] = useState(null)
   const [status, setStatus] = useState('loading')
   const [error, setError] = useState('')
@@ -44,7 +43,7 @@ export function OperatorSessionProvider({ children }) {
   }, [refresh])
 
   const signIn = useCallback(async () => {
-    if (!publicKey || !signMessage) {
+    if (!walletAddress || !signMessage) {
       setError('This wallet cannot sign messages. Try another wallet.')
       setStatus('error')
       return
@@ -53,7 +52,7 @@ export function OperatorSessionProvider({ children }) {
     setStatus('signing')
     setError('')
     try {
-      const address = publicKey.toBase58()
+      const address = walletAddress
 
       const nonceResponse = await fetchDashboardApi(
         `/api/auth/nonce?address=${encodeURIComponent(address)}`,
@@ -64,10 +63,8 @@ export function OperatorSessionProvider({ children }) {
         throw new Error(nonce?.message || 'Could not start sign-in.')
       }
 
-      const signatureBytes = await signMessage(
-        new TextEncoder().encode(nonce.message),
-      )
-      const signature = bs58.encode(signatureBytes)
+      // personal_sign over the exact server-issued SIWE message (0x signature).
+      const signature = await signMessage(nonce.message)
 
       const verifyResponse = await fetchDashboardApi('/api/auth/verify', {
         method: 'POST',
@@ -85,7 +82,7 @@ export function OperatorSessionProvider({ children }) {
       setError(err instanceof Error ? err.message : 'Sign-in failed.')
       setStatus('error')
     }
-  }, [publicKey, signMessage])
+  }, [walletAddress, signMessage])
 
   const signOut = useCallback(async () => {
     try {

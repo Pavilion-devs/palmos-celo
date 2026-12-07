@@ -1,13 +1,8 @@
-import { Fingerprint, ExternalLink, ArrowLeftRight, Droplets } from 'lucide-react'
+import { Fingerprint, ExternalLink, UserCheck, UserX, ShieldCheck } from 'lucide-react'
 
 function shortHex(value, tail = 4) {
   if (!value || typeof value !== 'string') return ''
   return value.length > 12 ? `${value.slice(0, 6)}…${value.slice(-tail)}` : value
-}
-
-function functionalityIcon(id = '') {
-  if (id.includes('liquidity')) return Droplets
-  return ArrowLeftRight
 }
 
 function DetailRow({ label, value, href }) {
@@ -31,21 +26,39 @@ function DetailRow({ label, value, href }) {
   )
 }
 
+function Chip({ icon: Icon, tone = 'neutral', children }) {
+  const tones = {
+    good: 'bg-lime/15 text-lime',
+    warn: 'bg-pending/15 text-pending',
+    neutral: 'bg-panel-2 text-foreground',
+  }
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs ${tones[tone]}`}>
+      {Icon ? <Icon className="size-3.5" strokeWidth={2} aria-hidden="true" /> : null}
+      {children}
+    </span>
+  )
+}
+
 /**
- * The agent's ERC-8004 identity on Mantle: the minted identity NFT (agent card) + the registry and
- * decision-log contracts. Renders only once contracts are deployed (and ideally minted); stays
- * hidden otherwise so the overview is never cluttered with an empty shell.
+ * The agent's identity on Celo: ERC-8004 (on-chain agent identity NFT) and Self Agent ID (proof a
+ * real, unique human stands behind it). Renders only once there is something to show.
  */
-export function AgentIdentityCard({ mantle }) {
-  if (!mantle || (!mantle.agent && !mantle.identityRegistry)) {
+export function AgentIdentityCard({ agentName, identity, explorerUrl = 'https://celoscan.io' }) {
+  if (!identity) {
     return null
   }
-  const agent = mantle.agent
-  const card = agent?.card
-  const explorer = (mantle.explorer || '').replace(/\/$/, '')
-  const addressUrl = (addr) => (explorer && addr ? `${explorer}/address/${addr}` : undefined)
-  const functionalities = Array.isArray(card?.functionalities) ? card.functionalities : []
-  const solanaAddress = agent?.solanaPaymentAddress
+  const explorer = explorerUrl.replace(/\/$/, '')
+  const self = identity.self ?? {}
+  const bound = self.bound
+  const live = self.live
+  const erc8004 = identity.erc8004
+  const wallet = identity.wallet
+  const humanBacked = Boolean(bound) && live?.isVerified !== false
+
+  if (!bound && !erc8004 && !wallet) {
+    return null
+  }
 
   return (
     <section className="flex flex-col rounded-3xl bg-panel p-6">
@@ -56,68 +69,50 @@ export function AgentIdentityCard({ mantle }) {
           </div>
           <div>
             <h2 className="text-xl font-semibold tracking-tight text-foreground">
-              {card?.name ?? 'Agent'} identity
+              {agentName ?? 'Agent'} identity
             </h2>
-            <p className="text-xs text-muted-foreground">
-              ERC-8004 · Mantle Sepolia · one vault, two chains
-            </p>
+            <p className="text-xs text-muted-foreground">ERC-8004 · Self Agent ID · Celo</p>
           </div>
         </div>
-        {agent?.tokenUrl && (
+        {erc8004?.agentId && (
           <a
-            href={agent.tokenUrl}
+            href={erc8004.explorerUrl}
             target="_blank"
             rel="noreferrer"
-            title="View identity NFT on Mantle"
+            title="View the ERC-8004 identity NFT on Celoscan"
             className="inline-flex items-center gap-1.5 rounded-full bg-lime/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-lime transition-colors hover:bg-lime/20"
           >
-            NFT #{agent.agentId}
+            NFT #{erc8004.agentId}
             <ExternalLink className="size-3.5" strokeWidth={2} aria-hidden="true" />
           </a>
         )}
       </div>
 
-      {functionalities.length > 0 && (
-        <div className="mt-4 flex flex-wrap gap-2">
-          {functionalities.map((fn) => {
-            const Icon = functionalityIcon(fn.id)
-            return (
-              <span
-                key={fn.id}
-                className="inline-flex items-center gap-1.5 rounded-full bg-panel-2 px-3 py-1 text-xs text-foreground"
-              >
-                <Icon className="size-3.5 text-lime" strokeWidth={2} aria-hidden="true" />
-                {fn.name ?? fn.id}
-              </span>
-            )
-          })}
-        </div>
-      )}
+      <div className="mt-4 flex flex-wrap gap-2">
+        {humanBacked ? (
+          <Chip icon={UserCheck} tone="good">Human-backed · Self #{bound.selfAgentId}</Chip>
+        ) : (
+          <Chip icon={UserX} tone="warn">No Self Agent ID yet</Chip>
+        )}
+        {self.required ? <Chip icon={ShieldCheck}>Only human-backed agents served</Chip> : null}
+        {erc8004 && !erc8004.ownedByAgentWallet ? <Chip tone="warn">ERC-8004 owner ≠ agent wallet</Chip> : null}
+      </div>
 
       <div className="mt-4 divide-y divide-hairline border-t border-hairline">
-        {agent?.owner && (
-          <DetailRow label="Identity owner (Mantle)" value={shortHex(agent.owner)} href={addressUrl(agent.owner)} />
+        {bound && (
+          <DetailRow label="Self agent" value={`#${bound.selfAgentId} · ${shortHex(bound.agentAddress)}`} href={self.judgeCheckUrl ?? undefined} />
         )}
-        {solanaAddress && (
-          <DetailRow
-            label="Pays to (Solana)"
-            value={shortHex(solanaAddress)}
-            href={`https://solscan.io/account/${solanaAddress}`}
-          />
+        {(live?.proofExpiresAt || bound?.proofExpiresAt) && (
+          <DetailRow label="Proof valid until" value={String(live?.proofExpiresAt || bound?.proofExpiresAt).slice(0, 10)} />
         )}
-        {mantle.identityRegistry && (
-          <DetailRow
-            label="Identity registry"
-            value={shortHex(mantle.identityRegistry)}
-            href={addressUrl(mantle.identityRegistry)}
-          />
+        {self.humanDailyBudgetUsd && (
+          <DetailRow label="Per-human budget" value={`$${self.humanDailyBudgetUsd} / day, shared`} />
         )}
-        {mantle.actionLog && (
-          <DetailRow
-            label="Decision log"
-            value={shortHex(mantle.actionLog)}
-            href={addressUrl(mantle.actionLog)}
-          />
+        {wallet?.address && (
+          <DetailRow label="Agent wallet (Altana)" value={shortHex(wallet.address)} href={`${explorer}/address/${wallet.address}`} />
+        )}
+        {erc8004?.owner && (
+          <DetailRow label="ERC-8004 owner" value={shortHex(erc8004.owner)} href={`${explorer}/address/${erc8004.owner}`} />
         )}
       </div>
     </section>

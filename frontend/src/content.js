@@ -32,7 +32,7 @@ export const outcomeCards = [
     color: 'green',
     agent: 'Portfolio Monitor Agent',
     action: 'On-chain flow intelligence report',
-    amount: '0.02 PUSD',
+    amount: '0.02 USDC',
     policy: 'Within spend limit and allowed service scope — executed automatically',
   },
   {
@@ -40,7 +40,7 @@ export const outcomeCards = [
     color: 'yellow',
     agent: 'Treasury Operations Agent',
     action: 'DeFi protocol risk assessment',
-    amount: '0.25 PUSD',
+    amount: '0.25 USDC',
     policy: 'Exceeds auto-approve threshold — routed to operator for review',
   },
   {
@@ -48,15 +48,15 @@ export const outcomeCards = [
     color: 'red',
     agent: 'External Research Agent',
     action: 'Unregistered vendor endpoint',
-    amount: '0.50 PUSD',
+    amount: '0.50 USDC',
     policy: 'No allowed vendor or destination resolved — blocked before execution',
   },
 ]
 
 export const builtWithLogos = [
-  { name: 'OWS', label: 'OWS' },
-  { name: 'PUSD', label: 'Palm USD' },
+  { name: 'Celo', label: 'Celo' },
+  { name: 'Altana', label: 'Altana' },
   { name: 'XMTP', label: 'XMTP' },
-  { name: 'Umbra', label: 'Umbra' },
-  { name: 'Solana', label: 'Solana' },
+  { name: 'Self', label: 'Self Agent ID' },
+  { name: 'x402', label: 'x402' },
 ]

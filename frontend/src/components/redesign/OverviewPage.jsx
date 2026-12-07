@@ -8,14 +8,18 @@ import { useAgentWallets } from '../../hooks/useAgentWallets'
 import useDashboardApprovals from '../../hooks/useDashboardApprovals'
 import { useAssetsHistory } from '../../hooks/useAssetsHistory'
 import useDashboardTransactions from '../../hooks/useDashboardTransactions'
-import useMantleIdentity from '../../hooks/useMantleIdentity'
+import { useAgentIdentity } from '../../hooks/useCeloAgent'
 
 export function OverviewPage() {
   const agentsState = useAgentWallets()
   const approvalsState = useDashboardApprovals()
   const assetsHistoryState = useAssetsHistory()
   const transactionsState = useDashboardTransactions(5)
-  const mantleState = useMantleIdentity()
+  // Identity card: the first Celo (Altana) agent, else the first agent.
+  const agentList = agentsState.agents ?? []
+  const featured =
+    agentList.find((a) => a?.agent?.walletBackend === 'altana')?.agent ?? agentList[0]?.agent
+  const identityState = useAgentIdentity(featured?.agentId)
 
   return (
     <Shell title="Overview">
@@ -36,7 +40,7 @@ export function OverviewPage() {
           transactions={transactionsState.transactions}
         />
         <div className="flex flex-col gap-6">
-          <AgentIdentityCard mantle={mantleState.mantle} />
+          <AgentIdentityCard agentName={featured?.displayName} identity={identityState.identity} />
           <NeedsAttention
             status={approvalsState.status}
             approvals={approvalsState.approvals}

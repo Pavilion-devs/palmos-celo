@@ -14,7 +14,7 @@ import { WalletProviders } from './auth/WalletProviders'
 import { ConnectAgentPage } from './agents/ConnectAgentPage'
 
 // The dark lime-on-black operator dashboard, mounted at /dashboard/*. Gated behind
-// a real Sign-In With Solana session, then an agent-first onboarding step when the
+// a real Sign-In With Ethereum session (Celo), then an agent-first onboarding step when the
 // workspace has no agents yet.
 function DashboardRoutes() {
   return (
