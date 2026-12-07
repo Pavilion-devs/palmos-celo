@@ -277,6 +277,14 @@ Scripts: `scripts/spikes/` · run with `npm run spike:keys | spike:altana | spik
 - `README.md` with a "What's new during the hackathon" section, `JUDGES.md` (requirements → file:line / tx links), proof page.
 - Demo video (§7). X post tagging @selfxyz and @Celo. Altana product review. Submit `agentId`, x402 hash, Altana wallet address (for XP), website and repo.
 
+#### Phase 6 status (7 Dec 2026): cleanup + docs done; submission items wait on the live runs
+- **Removed:** Byreal (client, swap/liquidity flows, 5 SDK tools, MCP server, risk-policy test), Mantle (integration, decision recording, dashboard route and activity chips, `contracts/`), 22 one-off Solana/Byreal/Mantle scripts, old `SUBMISSION.md`, `BYREAL_*` / `MANTLE_*` env vars. `.mcp.json` now runs the PalmOS MCP bridge.
+- **Kept as legacy Solana rails (decision):** PUSD payments, OWS custody, Umbra privacy. They run through ~25 files, the approval flow and the Rails "Privacy" control; removing them would change working code and the dashboard design for no Celo gain. The README says so explicitly.
+- **README** rewritten: pitch, two-layer table, disclosure (baseline `6b5e1ac`, `git diff 6b5e1ac..HEAD`), what's new, how it works, run, repo guide.
+- **JUDGES.md:** every Altana and Self requirement → file:line → proof (pending rows fill in from the live runs).
+- **Checks:** typecheck clean · 209 tests: 208 pass, 0 fail, 1 skipped (pre-existing) · frontend lint + build clean.
+- **Still to do for submission:** live mainnet runs (fill JUDGES.md proofs), demo video, X post (@selfxyz @Celo), Altana product review, Loops submission form.
+
 ---
 
 ## 7. Demo script (≈2 min, hits every "shown in the demo" requirement)
