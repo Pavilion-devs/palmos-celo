@@ -32,6 +32,8 @@ export type DashboardApiErrorCode =
   | 'invalid_json_body'
   | 'internal_error'
   | 'altana_unavailable'
+  | 'self_agent_required'
+  | 'human_budget_exceeded'
   | 'altana_dev_only'
   | 'altana_failed'
 

@@ -224,6 +224,21 @@ Scripts: `scripts/spikes/` · run with `npm run spike:keys | spike:altana | spik
 - ERC-8004: register the agent's Altana wallet on `0x8004A169…a432` with the PalmOS registration-v1 card. Note: Altana may auto-register a new wallet (`agentIdentity` flag). Decide in S1 whether to let it, then `setAgentURI` with our card.
 - **Done when:** an unverified agent gets 401 (logged), a verified agent gets served, two agents from one passport share one budget, the x402 payment hash is recorded, and the agent shows on 8004scan.
 
+#### Phase 3 status (7 Dec 2026): built and tested; live "verified agent" check waits on a passport registration
+| Piece | Where | Notes |
+|---|---|---|
+| Self gate | `src/integrations/self/gate.ts` | `SelfAgentGate.verifyRequest` checks the request's Self signature against the exact raw body and fails closed if the registry is unreachable. **Uses `sybilLimit(10)`, not 0**: the SDK only returns the human's nullifier when the sybil check runs, so 0 would merge every human into one budget (also fixed in `spike:self`) |
+| Where it applies | `authenticateSdkRequest` → `applySelfAgentGate` in `routes/sdkRoutes.ts` | Every SDK route. Required when `REQUIRE_SELF_AGENT_ID=1` or per agent (`requireSelfAgentId`). A present but invalid signature is always refused, never silently downgraded. **File:line for the Self judges** = this function |
+| Binding | `AgentRecord.selfAgent` | The first verified Self agent is bound to the PalmOS agent. A different Self agent using the same PalmOS credential gets `401 self_agent_mismatch` |
+| Per-human budget | `checkHumanBudget` + `enforceHumanBudget` / `recordHumanSpend` | One daily USD limit per nullifier (`SELF_HUMAN_DAILY_BUDGET_USD`, default 5), shared by every agent of that passport. Checked before paid calls and transfers (`402 human_budget_exceeded`). Reserved on executed, waiting or approval-pending |
+| Turned-away log | `FileSelfGateEventLog` → `GET /api/dashboard/self/events` | Rejections + budget hits, for the dashboard feed and the demo's rejection moment |
+| ERC-8004 | `erc8004FromAgentIdentities` (executor) | Captured from Altana's grant result `agentIdentities` (registered on the wallet's first admin action) → `AgentRecord.erc8004AgentId`. Manual link endpoint verifies `ownerOf` = the Altana wallet |
+| Identity API | `routes/agentIdentityRoutes.ts` | `GET …/agents/:id/identity` (bound Self agent + live Self REST status + ERC-8004 owner check + judge URL), `POST …/identity/self-required`, `…/self-unbind`, `…/erc8004` |
+| Agent side | `@getpalmos/agent` (`selfSigner`, `fromEnvWithSelf`), `@getpalmos/mcp` | Sign every call with `AGENT_SELF_PRIVATE_KEY` (optional dep `@selfxyz/agent-sdk`) |
+| Registration helper | `npm run self:register` (`--second`, `--human 0x…`) | Prints the Self QR, waits for the passport scan, saves the key to `.env`, prints the judges' check URL |
+| Tests | `tests/self-gate.test.ts` (6) + ERC-8004 capture (altana.test.ts) | Real Self signatures over real HTTP through PalmOS's SDK routes; only the on-chain registry is faked. Covers unsigned/unregistered → 401 + logged, binding, **two agents of one human share one budget** (402) while another human is unaffected, credential reused by another Self agent → 401, body tampered after signing → 401. **Full suite: 207 tests, 206 pass, 0 fail, 1 skipped (pre-existing)** |
+| Live | `npm run spike:self` | ✅ Mainnet registry turns away an unregistered agent (`401 Agent not verified on-chain`) |
+
 ### Phase 4: Dashboard and landing (design-preserving)
 - Everything in §4.4. SIWE login. Session panel with Revoke. Self badge. Celoscan/8004scan links. Rejected-agents feed.
 - Regenerate the demo snapshot for Celo.

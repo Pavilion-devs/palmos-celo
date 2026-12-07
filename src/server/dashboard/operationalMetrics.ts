@@ -16,6 +16,7 @@ import { isNativeWalletActionRequest } from './walletActions.js'
 export type DashboardMetricCounter =
   | 'sdk.calls'
   | 'sdk.auth_failures'
+  | 'sdk.self_rejections'
   | 'sdk.policy_denials'
   | 'sdk.internal_failures'
   | 'dashboard.5xx'
@@ -101,6 +102,7 @@ export function createDashboardOperationalMetricsStore(
   const counters: Record<DashboardMetricCounter, number> = {
     'sdk.calls': 0,
     'sdk.auth_failures': 0,
+    'sdk.self_rejections': 0,
     'sdk.policy_denials': 0,
     'sdk.internal_failures': 0,
     'dashboard.5xx': 0,
@@ -314,6 +316,7 @@ export async function buildDashboardOperationalMetrics(input: {
     processCounters: input.processMetrics?.snapshot() ?? {
       'sdk.calls': 0,
       'sdk.auth_failures': 0,
+      'sdk.self_rejections': 0,
       'sdk.policy_denials': 0,
       'sdk.internal_failures': 0,
       'dashboard.5xx': 0,

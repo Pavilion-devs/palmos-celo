@@ -1,3 +1,5 @@
+import { checkHumanBudget, isUsdStable } from '../../../integrations/self/gate.js'
+import { toBaseUnits } from '../../../integrations/altana/config.js'
 import { AltanaExecutor } from '../../../integrations/altana/executor.js'
 import type express from 'express'
 import {
@@ -64,13 +66,101 @@ async function authenticateSdkRequest(input: {
     return undefined
   }
 
-  return authenticateAgentCredential(
+  const auth = await authenticateAgentCredential(
     {
       credentials: input.context.workspace.agentCredentialRegistry,
       agentRegistry: input.context.workspace.agentRegistry,
     },
     token,
   )
+  if (!auth) {
+    return undefined
+  }
+  return applySelfAgentGate({ req: input.req, context: input.context, auth })
+}
+
+type SelfRejection = {
+  reason: string
+  message: string
+}
+
+const SELF_REJECTION = Symbol('palmosSelfRejection')
+
+/**
+ * Self Agent ID gate (Self track: "identity changes what the product does").
+ * The PalmOS credential says WHICH agent this is; the Self signature proves a real, unique
+ * human stands behind it. Unverified agents are turned away (and logged); the first verified
+ * Self agent is bound to the PalmOS agent, and a different Self agent using the same PalmOS
+ * credential is refused.
+ */
+async function applySelfAgentGate(input: {
+  req: express.Request
+  context: DashboardRouteContext
+  auth: SdkAuthenticatedAgent
+}): Promise<SdkAuthenticatedAgent | undefined> {
+  const bundle = input.context.selfGate
+  const hasSignature = typeof input.req.headers['x-self-agent-signature'] === 'string'
+  if (!bundle || (!bundle.gate.isRequiredFor(input.auth.agent) && !hasSignature)) {
+    return input.auth
+  }
+
+  const path = input.req.originalUrl ?? input.req.url
+  const reject = async (rejection: SelfRejection & { agentAddress?: string; selfAgentId?: string }) => {
+    ;(input.req as unknown as Record<symbol, SelfRejection>)[SELF_REJECTION] = rejection
+    input.context.operationalMetrics.increment('sdk.self_rejections')
+    await bundle.events
+      .append({
+        at: new Date().toISOString(),
+        outcome: 'rejected',
+        reason: rejection.reason as never,
+        message: rejection.message,
+        palmosAgentId: input.auth.agent.agentId,
+        agentAddress: rejection.agentAddress,
+        selfAgentId: rejection.selfAgentId,
+        path,
+      })
+      .catch(() => undefined)
+    return undefined
+  }
+
+  const outcome = await bundle.gate.verifyRequest({
+    method: input.req.method,
+    url: path,
+    headers: input.req.headers,
+    rawBody: (input.req as { rawBody?: Buffer }).rawBody ?? '',
+  })
+  if (!outcome.ok) {
+    // An optional signature that fails is still a failure: never silently downgrade.
+    return reject({ reason: outcome.reason, message: outcome.message, agentAddress: outcome.agentAddress })
+  }
+
+  const identity = outcome.identity
+  const bound = input.auth.agent.selfAgent
+  if (bound && bound.agentAddress.toLowerCase() !== identity.agentAddress.toLowerCase()) {
+    return reject({
+      reason: 'self_agent_mismatch',
+      message: `This PalmOS agent is bound to Self agent #${bound.selfAgentId}; the request was signed by a different Self agent (#${identity.selfAgentId}).`,
+      agentAddress: identity.agentAddress,
+      selfAgentId: identity.selfAgentId,
+    })
+  }
+
+  const at = new Date().toISOString()
+  const agent = {
+    ...input.auth.agent,
+    selfAgent: {
+      selfAgentId: identity.selfAgentId,
+      agentAddress: identity.agentAddress,
+      nullifier: identity.nullifier,
+      boundAt: bound?.boundAt ?? at,
+      lastVerifiedAt: at,
+      proofExpiresAt: identity.proofExpiresAt,
+    },
+  }
+  if (!bound) {
+    await input.context.workspace.agentRegistry.put({ ...agent, updatedAt: at })
+  }
+  return { ...input.auth, agent, human: identity }
 }
 
 function sendSdkAuthError(
@@ -78,10 +168,86 @@ function sendSdkAuthError(
   res: express.Response,
 ): void {
   context.operationalMetrics.increment('sdk.auth_failures')
+  const selfRejection = res.req
+    ? (res.req as unknown as Record<symbol, SelfRejection | undefined>)[SELF_REJECTION]
+    : undefined
+  if (selfRejection) {
+    sendDashboardApiError(res, 401, {
+      code: 'self_agent_required',
+      message: selfRejection.message,
+      details: { reason: selfRejection.reason, verifyWith: 'https://docs.self.xyz/docs/agent-id/overview/' },
+    })
+    return
+  }
   sendDashboardApiError(res, 401, {
     code: 'dashboard_access_required',
     message: 'Missing or invalid PalmOS agent credential.',
   })
+}
+
+/**
+ * Per-human budget: every agent registered by the same passport (same Self nullifier) draws
+ * from one daily limit. Returns false (and responds 402) when this spend would exceed it.
+ */
+async function enforceHumanBudget(input: {
+  context: DashboardRouteContext
+  res: express.Response
+  auth: SdkAuthenticatedAgent
+  amount: string
+  assetSymbol: string
+  path: string
+}): Promise<boolean> {
+  const bundle = input.context.selfGate
+  const human = input.auth.human
+  if (!bundle || !human || !isUsdStable(input.assetSymbol)) {
+    return true
+  }
+  const check = await checkHumanBudget({
+    ledger: bundle.budgets,
+    config: bundle.gate.config,
+    nullifier: human.nullifier,
+    amountUsd: input.amount,
+  })
+  if (check.ok) {
+    return true
+  }
+  await bundle.events
+    .append({
+      at: new Date().toISOString(),
+      outcome: 'budget_exceeded',
+      reason: 'human_budget_exceeded',
+      message: check.message,
+      palmosAgentId: input.auth.agent.agentId,
+      agentAddress: human.agentAddress,
+      selfAgentId: human.selfAgentId,
+      path: input.path,
+    })
+    .catch(() => undefined)
+  sendDashboardApiError(input.res, 402, {
+    code: 'human_budget_exceeded',
+    message: check.message,
+    details: { spentUsd: check.spentUsd, limitUsd: check.limitUsd, remainingUsd: check.remainingUsd, selfAgentId: human.selfAgentId },
+  })
+  return false
+}
+
+async function recordHumanSpend(input: {
+  context: DashboardRouteContext
+  auth: SdkAuthenticatedAgent
+  amount: string
+  assetSymbol: string
+  resultKind: string
+}): Promise<void> {
+  const bundle = input.context.selfGate
+  const human = input.auth.human
+  // Reserve on anything that may move money (executed, waiting, or pending a human's approval).
+  if (
+    !bundle || !human || !isUsdStable(input.assetSymbol) ||
+    !['executed', 'waiting_for_execution', 'approval_pending'].includes(input.resultKind)
+  ) {
+    return
+  }
+  await bundle.budgets.add(human.nullifier, toBaseUnits(input.amount, 6), new Date())
 }
 
 async function buildSdkWalletContextResponse(input: {
@@ -484,6 +650,19 @@ async function executeSdkPayRequest(input: {
     return
   }
 
+  if (
+    !(await enforceHumanBudget({
+      context,
+      res,
+      auth,
+      amount,
+      assetSymbol: service.assetSymbol,
+      path: req.originalUrl ?? req.url,
+    }))
+  ) {
+    return
+  }
+
   const result = await executePaidServiceCall(
     {
       kernel: context.workspace.kernel,
@@ -507,6 +686,8 @@ async function executeSdkPayRequest(input: {
       source: 'sdk',
     },
   )
+
+  await recordHumanSpend({ context, auth, amount, assetSymbol: service.assetSymbol, resultKind: result.kind })
 
   if (result.kind === 'blocked') {
     context.operationalMetrics.increment('sdk.policy_denials')
@@ -624,6 +805,19 @@ async function executeSdkAssetTransferRequest(input: {
     return
   }
 
+  if (
+    !(await enforceHumanBudget({
+      context,
+      res,
+      auth,
+      amount,
+      assetSymbol,
+      path: req.originalUrl ?? req.url,
+    }))
+  ) {
+    return
+  }
+
   const result = await requestAssetTransfer(
     {
       kernel: context.workspace.kernel,
@@ -648,6 +842,8 @@ async function executeSdkAssetTransferRequest(input: {
       source: 'sdk',
     },
   )
+
+  await recordHumanSpend({ context, auth, amount, assetSymbol, resultKind: result.kind })
 
   if (result.kind === 'blocked') {
     context.operationalMetrics.increment('sdk.policy_denials')

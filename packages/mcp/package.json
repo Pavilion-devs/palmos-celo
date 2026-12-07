@@ -1,7 +1,7 @@
 {
   "name": "@getpalmos/mcp",
   "version": "0.2.0",
-  "description": "Model Context Protocol server for PalmOS — governed Byreal swaps, CLMM liquidity, and agent-wallet actions for Claude Code, Codex, and other MCP clients.",
+  "description": "Model Context Protocol server for PalmOS \u2014 governed Byreal swaps, CLMM liquidity, and agent-wallet actions for Claude Code, Codex, and other MCP clients.",
   "type": "module",
   "license": "MIT",
   "author": "PalmOS",
@@ -57,5 +57,8 @@
   },
   "devDependencies": {
     "@types/node": "^25.5.2"
+  },
+  "optionalDependencies": {
+    "@selfxyz/agent-sdk": "^0.3.1"
   }
 }

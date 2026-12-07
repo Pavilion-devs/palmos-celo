@@ -81,6 +81,19 @@ export type GrantRequest = {
   x402Tokens?: string[]
 }
 
+/** Pull our chain's registered ERC-8004 identity out of Altana's `agentIdentities` outcomes. */
+export function erc8004FromAgentIdentities(
+  outcomes: unknown,
+  chainId: number,
+): { agentId: string; registry?: string; transactionHash?: string } | undefined {
+  if (!Array.isArray(outcomes)) return undefined
+  const hit = outcomes.find(
+    (o): o is { status: 'registered'; chainId: number; agentId: string; registry?: string; transactionHash?: string } =>
+      !!o && typeof o === 'object' && (o as { status?: string }).status === 'registered' && (o as { chainId?: number }).chainId === chainId,
+  )
+  return hit ? { agentId: String(hit.agentId), registry: hit.registry, transactionHash: hit.transactionHash } : undefined
+}
+
 function nowSeconds(now: () => string): number {
   return Math.floor(new Date(now()).getTime() / 1000)
 }
@@ -233,6 +246,8 @@ export class AltanaExecutor {
     grantTx?: `0x${string}`
     keyId?: `0x${string}`
     keyHash?: `0x${string}`
+    /** From the grant result's `agentIdentities` (or registerAgentIdentity) when Altana registered the wallet. */
+    erc8004?: { agentId: string; registry?: string; transactionHash?: string }
   }): Promise<AltanaSessionView> {
     const record = await this.vault.get(input.agentId)
     if (!record || record.status !== 'prepared') {
@@ -257,6 +272,7 @@ export class AltanaExecutor {
       grantTx: input.grantTx,
       keyId: input.keyId,
       keyHash: input.keyHash,
+      erc8004: input.erc8004 ?? record.erc8004 ?? [...(record.previous ?? [])].reverse().find((p) => p.erc8004)?.erc8004,
       activatedAt: at,
       updatedAt: at,
     })
@@ -322,6 +338,7 @@ export class AltanaExecutor {
       grantTx: (granted as { transactionHash?: `0x${string}` }).transactionHash,
       keyId: granted.keyId,
       keyHash: granted.keyHash,
+      erc8004: erc8004FromAgentIdentities((granted as { agentIdentities?: unknown }).agentIdentities, this.config.chainId),
     })
   }
 

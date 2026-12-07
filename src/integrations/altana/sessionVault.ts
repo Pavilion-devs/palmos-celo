@@ -40,6 +40,8 @@ export type AltanaSessionRecord = {
   keyHash?: `0x${string}`
   grantTx?: `0x${string}`
   revokeTx?: `0x${string}`
+  /** ERC-8004 identity Altana registered for the wallet after its first admin action (Celo). */
+  erc8004?: { agentId: string; registry?: string; transactionHash?: string }
   createdAt: string
   updatedAt: string
   activatedAt?: string

@@ -1,7 +1,18 @@
+/**
+ * Signs each request with the agent's Self Agent ID key, proving a real human stands behind the
+ * agent. Structurally matches `SelfAgent` from `@selfxyz/agent-sdk`, so you can pass one directly:
+ *   new PalmosAgentClient({ token, selfSigner: new SelfAgent({ privateKey, network: 'mainnet' }) })
+ */
+export type PalmosSelfSigner = {
+  signRequest(method: string, url: string, body?: string): Promise<Record<string, string>>
+}
+
 export type PalmosAgentClientConfig = {
   baseUrl?: string
   token: string
   fetchImpl?: typeof fetch
+  /** Required by PalmOS workspaces that only serve human-backed agents (Self Agent ID). */
+  selfSigner?: PalmosSelfSigner
 }
 
 export type PalmosSdkCredential = {
@@ -347,6 +358,7 @@ export class PalmosAgentClient {
   private readonly baseUrl: string
   private readonly token: string
   private readonly fetchImpl: typeof fetch
+  private readonly selfSigner?: PalmosSelfSigner
 
   constructor(config: PalmosAgentClientConfig) {
     if (!config.token.trim()) {
@@ -356,6 +368,33 @@ export class PalmosAgentClient {
     this.baseUrl = trimTrailingSlash(config.baseUrl ?? 'https://api.getpalmos.xyz')
     this.token = config.token.trim()
     this.fetchImpl = config.fetchImpl ?? fetch
+    this.selfSigner = config.selfSigner
+  }
+
+  /**
+   * Like fromEnv, but when AGENT_SELF_PRIVATE_KEY is set every request is also signed with the
+   * agent's Self Agent ID (needs the optional `@selfxyz/agent-sdk` package installed).
+   */
+  static async fromEnvWithSelf(
+    env: Record<string, string | undefined> = readDefaultEnv(),
+  ): Promise<PalmosAgentClient> {
+    const base = PalmosAgentClient.fromEnv(env)
+    const privateKey = env.AGENT_SELF_PRIVATE_KEY?.trim()
+    if (!privateKey) {
+      return base
+    }
+    const moduleName = '@selfxyz/agent-sdk'
+    const { SelfAgent } = (await import(moduleName)) as {
+      SelfAgent: new (config: { privateKey: string; network?: 'mainnet' | 'testnet' }) => PalmosSelfSigner
+    }
+    return new PalmosAgentClient({
+      baseUrl: env.PALMOS_API_URL?.trim(),
+      token: env.PALMOS_AGENT_TOKEN!.trim(),
+      selfSigner: new SelfAgent({
+        privateKey,
+        network: env.SELF_NETWORK?.trim() === 'testnet' ? 'testnet' : 'mainnet',
+      }),
+    })
   }
 
   static fromEnv(
@@ -448,6 +487,18 @@ export class PalmosAgentClient {
     const headers = new Headers(init.headers)
     headers.set('authorization', `Bearer ${this.token}`)
     headers.set('content-type', headers.get('content-type') ?? 'application/json')
+    if (this.selfSigner) {
+      // The signature covers method + path/query + the exact body string we send.
+      const body = typeof init.body === 'string' ? init.body : undefined
+      const selfHeaders = await this.selfSigner.signRequest(
+        (init.method ?? 'GET').toUpperCase(),
+        `${this.baseUrl}${path}`,
+        body,
+      )
+      for (const [name, value] of Object.entries(selfHeaders)) {
+        headers.set(name, value)
+      }
+    }
 
     const response = await this.fetchImpl(`${this.baseUrl}${path}`, {
       ...init,

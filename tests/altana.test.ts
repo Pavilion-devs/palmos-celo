@@ -416,3 +416,18 @@ test('human-approved transfer settles through Altana; a revoked session blocks i
     await rm(ex.dir, { recursive: true, force: true })
   }
 })
+
+test('ERC-8004 identity is captured from Altana grant agentIdentities for our chain only', async () => {
+  const { erc8004FromAgentIdentities } = await import('../src/integrations/altana/executor.js')
+  const outcomes = [
+    { status: 'registered', chainId: 56, agentId: '1', registry: '0xbnb' },
+    { status: 'registered', chainId: 42220, agentId: '10188', registry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432', transactionHash: '0xabc' },
+  ]
+  assert.deepEqual(erc8004FromAgentIdentities(outcomes, 42220), {
+    agentId: '10188',
+    registry: '0x8004A169FB4a3325136EB29fA0ceB6D2e539a432',
+    transactionHash: '0xabc',
+  })
+  assert.equal(erc8004FromAgentIdentities([{ status: 'skipped', chainId: 42220, reason: 'passkey' }], 42220), undefined)
+  assert.equal(erc8004FromAgentIdentities(undefined, 42220), undefined)
+})

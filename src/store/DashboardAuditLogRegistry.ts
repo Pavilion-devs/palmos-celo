@@ -14,6 +14,7 @@ export type DashboardAuditAction =
   | 'agent.session.prepare'
   | 'agent.session.grant'
   | 'agent.session.revoke'
+  | 'agent.identity.update'
   | 'agent.lifecycle.update'
   | 'workspace.update'
   | 'operator.create'

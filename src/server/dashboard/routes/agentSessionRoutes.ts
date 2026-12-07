@@ -12,7 +12,7 @@
  */
 import type express from 'express'
 import type { SerializedSession } from '@altananetwork/sdk'
-import { AltanaExecutor, type GrantRequest } from '../../../integrations/altana/executor.js'
+import { AltanaExecutor, erc8004FromAgentIdentities, type GrantRequest } from '../../../integrations/altana/executor.js'
 import type { AgentRecord } from '../../../store/AgentRegistry.js'
 import { requireDashboardRole } from '../access.js'
 import { sendDashboardApiError, sendDashboardInternalError } from '../apiErrors.js'
@@ -46,10 +46,12 @@ async function markAgentAltanaBacked(input: {
   agent: AgentRecord
   walletAddress?: string
   chainId: number
+  erc8004AgentId?: string
 }): Promise<AgentRecord> {
   const at = new Date().toISOString()
   const updated: AgentRecord = {
     ...input.agent,
+    ...(input.erc8004AgentId ? { erc8004AgentId: input.erc8004AgentId } : {}),
     walletBackend: 'altana',
     settlementMode: 'altana-celo',
     altanaWalletAddress: input.walletAddress ?? input.agent.altanaWalletAddress,
@@ -136,8 +138,9 @@ export function registerAgentSessionRoutes(app: express.Express, context: Dashbo
         grantTx: readTx(body.grantTx),
         keyId: readTx(body.keyId),
         keyHash: readTx(body.keyHash),
+        erc8004: erc8004FromAgentIdentities(body.agentIdentities, ctx.executor.config.chainId),
       })
-      const agent = await markAgentAltanaBacked({ context, agent: ctx.agent, walletAddress: session.walletAddress, chainId: session.chainId })
+      const agent = await markAgentAltanaBacked({ context, agent: ctx.agent, walletAddress: session.walletAddress, chainId: session.chainId, erc8004AgentId: session.erc8004?.agentId })
       await recordDashboardAudit({
         context, identity: ctx.identity, action: 'agent.session.grant',
         target: { type: 'agent', id: agent.agentId },
@@ -187,7 +190,7 @@ export function registerAgentSessionRoutes(app: express.Express, context: Dashbo
         expiry: typeof body.expiry === 'number' ? body.expiry : Math.floor(Date.now() / 1000) + expirySeconds,
         x402Tokens: Array.isArray(body.x402Tokens) ? (body.x402Tokens as string[]) : undefined,
       })
-      const agent = await markAgentAltanaBacked({ context, agent: ctx.agent, walletAddress: session.walletAddress, chainId: session.chainId })
+      const agent = await markAgentAltanaBacked({ context, agent: ctx.agent, walletAddress: session.walletAddress, chainId: session.chainId, erc8004AgentId: session.erc8004?.agentId })
       await recordDashboardAudit({
         context, identity: ctx.identity, action: 'agent.session.grant',
         target: { type: 'agent', id: agent.agentId },

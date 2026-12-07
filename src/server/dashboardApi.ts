@@ -1,4 +1,5 @@
 import { createAltanaExecutorFromEnv } from '../integrations/altana/index.js'
+import { createSelfGateFromEnv } from '../integrations/self/index.js'
 import {
   createCeloX402SellerRouter,
   createCeloX402ServiceCatalog,
@@ -250,6 +251,7 @@ async function main() {
     owsClient,
     altanaExecutor,
     celoX402Catalog: createCeloX402ServiceCatalog({ env }),
+    selfGate: createSelfGateFromEnv(baseDir, env),
     portfolioReader,
     portfolioSnapshotRegistry: workspace.portfolioSnapshotRegistry,
     xmtpNotifier,

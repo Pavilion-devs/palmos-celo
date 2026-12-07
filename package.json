@@ -49,7 +49,8 @@
     "spike:keys": "node --import tsx scripts/spikes/s0-keys.ts",
     "spike:altana": "node --import tsx scripts/spikes/s1-altana.ts",
     "spike:x402": "node --import tsx scripts/spikes/s2-x402.ts",
-    "spike:self": "node --import tsx scripts/spikes/s4-self.ts"
+    "spike:self": "node --import tsx scripts/spikes/s4-self.ts",
+    "self:register": "node --import tsx scripts/self-register.ts"
   },
   "dependencies": {
     "@altananetwork/sdk": "^1.2.0",

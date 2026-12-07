@@ -1,4 +1,5 @@
 import type { AgentRecord } from '../../store/AgentRegistry.js'
+import type { SelfHumanIdentity } from '../../integrations/self/gate.js'
 import type { AgentCredentialRecord } from '../../store/AgentCredentialRegistry.js'
 import type { PalmosServiceCatalog } from '../../integrations/pusd/serviceCatalog.js'
 import { evaluateSpendRequest } from '../../policies/compileAgentPolicy.js'
@@ -26,6 +27,8 @@ export type SdkToolName = (typeof SDK_TOOL_NAMES)[number]
 export type SdkAuthenticatedAgent = {
   agent: AgentRecord
   credential: AgentCredentialRecord
+  // Set when the request carried a valid Self Agent ID signature (a real human stands behind it).
+  human?: SelfHumanIdentity
 }
 
 export type SdkServiceSummary = {

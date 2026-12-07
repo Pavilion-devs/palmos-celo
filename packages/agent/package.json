@@ -1,7 +1,7 @@
 {
   "name": "@getpalmos/agent",
   "version": "0.2.0",
-  "description": "PalmOS SDK client + CLI for external agents — governed, on-chain wallet actions.",
+  "description": "PalmOS SDK client + CLI for external agents \u2014 governed, on-chain wallet actions.",
   "type": "module",
   "license": "MIT",
   "author": "PalmOS",
@@ -48,5 +48,8 @@
     "payments",
     "ai"
   ],
-  "sideEffects": false
+  "sideEffects": false,
+  "optionalDependencies": {
+    "@selfxyz/agent-sdk": "^0.3.1"
+  }
 }

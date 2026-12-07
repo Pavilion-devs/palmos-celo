@@ -48,6 +48,20 @@ export type AgentRecord = {
   // PalmOS holds only the session key (see src/integrations/altana/sessionVault.ts).
   altanaWalletAddress?: string
   altanaChainId?: number
+  // ERC-8004 identity on Celo (Altana registers the wallet after its first admin action).
+  erc8004AgentId?: string
+  // Self Agent ID: when required, every SDK call must be signed by a Self Agent ID that a real
+  // human registered with their passport. The first verified Self agent is bound to this
+  // PalmOS agent; later calls signed by a different Self agent are refused.
+  requireSelfAgentId?: boolean
+  selfAgent?: {
+    selfAgentId: string
+    agentAddress: string
+    nullifier: string
+    boundAt: string
+    lastVerifiedAt: string
+    proofExpiresAt?: string
+  }
   owsWalletId?: string
   owsWalletName?: string
   owsApiKeyId?: string

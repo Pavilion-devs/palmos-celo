@@ -17,6 +17,7 @@ import type { AgentSpendWorkspace } from '../../workspace/loadWorkspace.js'
 import type { Env } from './shared.js'
 import type { AltanaExecutor } from '../../integrations/altana/executor.js'
 import type { X402ServiceCatalog } from '../../integrations/x402/serviceCatalog.js'
+import type { SelfGateBundle } from '../../integrations/self/index.js'
 
 export type LocalPusdServerHandle = {
   port: number
@@ -34,6 +35,8 @@ export type DashboardRouteContext = {
   altanaExecutor?: AltanaExecutor
   // Celo x402 services an Altana-backed agent may buy (paid from its own wallet).
   celoX402Catalog: X402ServiceCatalog
+  // Self Agent ID gate: only human-backed agents are served; limits are per human.
+  selfGate?: SelfGateBundle
   portfolioReader?: PortfolioReader
   portfolioSnapshotRegistry?: PortfolioSnapshotRegistry
   xmtpNotifier?: XmtpNotifier

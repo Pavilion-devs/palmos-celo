@@ -25,6 +25,10 @@
  *   PALMOS_AGENT_TOKEN  (required) — an issued palmos_... agent credential from the dashboard.
  *   PALMOS_API_URL      (optional) — your PalmOS backend; default https://api.getpalmos.xyz.
  *   PALMOS_MCP_TOOLS    (optional) — comma-separated allowlist of tool names to expose.
+ *   AGENT_SELF_PRIVATE_KEY (optional) — the agent's Self Agent ID key. When set, every call is
+ *                       signed so PalmOS can verify a real human stands behind this agent
+ *                       (required by workspaces that only serve human-backed agents).
+ *   SELF_NETWORK        (optional) — 'mainnet' (default) or 'testnet'.
  *
  * NOTE: stdout is the MCP JSON-RPC channel — all logging goes to stderr.
  */
@@ -62,10 +66,39 @@ const authHeaders = {
   'Content-Type': 'application/json',
 }
 
+type SelfSigner = { signRequest(method: string, url: string, body?: string): Promise<Record<string, string>> }
+let selfSignerPromise: Promise<SelfSigner | undefined> | undefined
+
+/** Lazily build a Self Agent ID signer from AGENT_SELF_PRIVATE_KEY (optional dependency). */
+function selfSigner(): Promise<SelfSigner | undefined> {
+  const privateKey = process.env.AGENT_SELF_PRIVATE_KEY?.trim()
+  if (!privateKey) return Promise.resolve(undefined)
+  selfSignerPromise ??= (async () => {
+    try {
+      const moduleName = '@selfxyz/agent-sdk'
+      const { SelfAgent } = (await import(moduleName)) as {
+        SelfAgent: new (config: { privateKey: string; network?: 'mainnet' | 'testnet' }) => SelfSigner
+      }
+      return new SelfAgent({ privateKey, network: process.env.SELF_NETWORK === 'testnet' ? 'testnet' : 'mainnet' })
+    } catch (error) {
+      log('AGENT_SELF_PRIVATE_KEY is set but @selfxyz/agent-sdk could not be loaded:', (error as Error).message)
+      return undefined
+    }
+  })()
+  return selfSignerPromise
+}
+
+/** Bearer token + (when configured) Self Agent ID signature over method, path and exact body. */
+async function requestHeaders(method: string, url: string, body?: string): Promise<Record<string, string>> {
+  const signer = await selfSigner()
+  return signer ? { ...authHeaders, ...(await signer.signRequest(method, url, body)) } : authHeaders
+}
+
 type SdkTool = { name: string; description?: string; inputSchema?: Record<string, unknown> }
 
 async function fetchTools(): Promise<SdkTool[]> {
-  const res = await fetch(`${API}/api/sdk/v1/tools`, { headers: authHeaders })
+  const url = `${API}/api/sdk/v1/tools`
+  const res = await fetch(url, { headers: await requestHeaders('GET', url) })
   if (!res.ok) throw new Error(`GET /api/sdk/v1/tools → ${res.status}`)
   const body = (await res.json()) as { tools?: SdkTool[] }
   let tools = body.tools ?? []
@@ -99,10 +132,12 @@ server.setRequestHandler(CallToolRequestSchema, async (req) => {
   const name = req.params.name
   const args = (req.params.arguments ?? {}) as Record<string, unknown>
   try {
-    const res = await fetch(`${API}/api/sdk/v1/tools/${encodeURIComponent(name)}`, {
+    const url = `${API}/api/sdk/v1/tools/${encodeURIComponent(name)}`
+    const body = JSON.stringify(args)
+    const res = await fetch(url, {
       method: 'POST',
-      headers: authHeaders,
-      body: JSON.stringify(args),
+      headers: await requestHeaders('POST', url, body),
+      body,
     })
     const raw = await res.text()
     let text = raw

@@ -25,7 +25,9 @@ const spentByHuman = new Map<string, bigint>()
 async function main() {
   const verifier = SelfAgentVerifier.create()
     .network(network)
-    .sybilLimit(0) // allow several agents per human; we enforce a shared per-human budget instead
+    // Must be > 0: the SDK only returns the human's nullifier when the sybil check runs.
+    // 10 = the mainnet registry's own per-human cap, so it never rejects a legitimate agent.
+    .sybilLimit(10)
     .build()
 
   const app = express()

@@ -225,6 +225,11 @@ export function installDashboardAbuseProtection(
   app.use(
     express.json({
       limit: readDashboardJsonBodyLimit(env),
+      // Keep the exact bytes: Self Agent ID signatures cover the raw body, never a
+      // re-serialised parse of it (src/integrations/self/gate.ts).
+      verify: (req, _res, buf) => {
+        ;(req as { rawBody?: Buffer }).rawBody = buf
+      },
     }),
   )
 
