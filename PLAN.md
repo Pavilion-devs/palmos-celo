@@ -258,7 +258,14 @@ Scripts: `scripts/spikes/` · run with `npm run spike:keys | spike:altana | spik
 | Landing copy | `landing/landingData.js`, `LandingHero`, `HowItWorks`, `WhyPalmos`, `LandingFooter`, `Capabilities`, `content.js` | ✅ Same sections and motion, Celo/Altana/Self/x402/ERC-8004 wording |
 | Policy editor | 0x recipients accepted on Celo chains | — |
 
-**Left in Phase 4:** (1) Celo portfolio reader (balances/holdings/portfolio value still come from the Solana reader, so they show $0 for Celo wallets); (2) Docs page content (`docs/DocsContent.jsx`) is still Solana/Byreal; (3) Settings "Network" toggle is still the Solana cluster switch. Plus the live passkey grant/revoke click-through once funded.
+**Phase 4 leftovers, done:**
+| Piece | Where | Checked |
+|---|---|---|
+| Celo portfolio reader | `src/integrations/portfolio/celoPortfolioReader.ts`: one multicall for CELO + USDC/USD₮/USA₮; stables at $1, CELO via CoinGecko (cached, never fabricated). `ChainRoutingPortfolioReader` sends Celo agents to it and Solana agents to the Solana reader. `resolvePortfolioAddress`: Altana agents read their Altana wallet (never the runtime placeholder), used by roster, wallet context, snapshots, deposits and the showcase | `tests/celo-portfolio.test.ts` (5). ✅ Live mainnet read. ✅ Wallet page rendered **$7.94 USD₮** from a real Celo address (temporary local test data, restored) |
+| Settings → Network | `SettingsPage.jsx`: read-only "Celo mainnet · 42220" pill instead of the Solana cluster toggle | ✅ Browser |
+| Docs | `docs/DocsContent.jsx` + `docsNav.js`: Overview, two-layer architecture, governance flow, **Altana wallets** (session keys, grant/revoke, x402), **Self Agent ID** (gate, per-human limits, register), policy (Celo), connecting (CLI/HTTP/MCP with Self signing), running (Celo env), custody, verifiability | ✅ Browser, same layout |
+
+**Full suite: 217 tests, 216 pass, 0 fail, 1 skipped (pre-existing).** Still to do with a real wallet once funded: passkey grant/revoke and wallet login click-through.
 
 ### Phase 5: Real job, named user, traction (25% of both scores)
 - Onboard **at least one named real user** (D2) whose agent does a real job through PalmOS on mainnet: buying data/compute on `buy` via x402 (counts as real use), and/or paying named payees in USDC/USDT under a weekly cap.

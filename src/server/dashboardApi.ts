@@ -1,3 +1,7 @@
+import {
+  CeloPortfolioReader,
+  ChainRoutingPortfolioReader,
+} from '../integrations/portfolio/celoPortfolioReader.js'
 import { createAltanaExecutorFromEnv } from '../integrations/altana/index.js'
 import { createSelfGateFromEnv } from '../integrations/self/index.js'
 import {
@@ -115,7 +119,11 @@ async function main() {
   const palmosClient = PalmosClient.fromEnv(env)
   const owsClient = workspace.owsClient ?? OwsClient.fromEnv(baseDir, env)
   const altanaExecutor = createAltanaExecutorFromEnv(baseDir, env)
-  const livePortfolioReader = SolanaPortfolioReader.fromEnv(env)
+  // Celo agents (Altana wallets) read Celo balances; legacy Solana agents keep the Solana reader.
+  const livePortfolioReader = new ChainRoutingPortfolioReader({
+    celo: CeloPortfolioReader.fromEnv(env),
+    solana: SolanaPortfolioReader.fromEnv(env),
+  })
   const portfolioCacheTtlMs = Number(
     env.PALMOS_DASHBOARD_PORTFOLIO_CACHE_TTL_MS,
   )

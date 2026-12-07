@@ -1,3 +1,4 @@
+import { resolvePortfolioAddress } from '../integrations/portfolio/celoPortfolioReader.js'
 import { mkdir } from 'fs/promises'
 import { join } from 'path'
 import { FileWalletRegistry } from '../../runtime/index.js'
@@ -128,9 +129,10 @@ export async function buildShowcaseSnapshot(input: {
         xmtpAlertRegistry,
       })
       const preferredChainId = agent.policyConfig?.allowedChains?.[0]
-      const walletAddress = agent.walletId
-        ? walletsById.get(agent.walletId)?.address?.trim()
-        : undefined
+      const walletAddress = resolvePortfolioAddress(
+        agent,
+        agent.walletId ? walletsById.get(agent.walletId) : undefined,
+      )
       const portfolio: WalletPortfolioSnapshot | undefined = input.portfolioReader
         ? await input.portfolioReader.getWalletSnapshot(walletAddress ?? '', {
             chainId: preferredChainId,

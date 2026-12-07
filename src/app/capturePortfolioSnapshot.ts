@@ -1,3 +1,4 @@
+import { resolvePortfolioAddress } from '../integrations/portfolio/celoPortfolioReader.js'
 import type { WalletRecord } from '../../runtime/contracts/wallet.js'
 import type { AgentRecord } from '../store/AgentRegistry.js'
 import type { PortfolioReader } from '../integrations/portfolio/types.js'
@@ -35,7 +36,7 @@ export async function capturePortfolioSnapshot(
   input: CapturePortfolioSnapshotInput,
 ): Promise<PortfolioSnapshotRecord> {
   const preferredChainId = input.agent.policyConfig.allowedChains?.[0]
-  const address = input.wallet?.address?.trim() ?? ''
+  const address = resolvePortfolioAddress(input.agent, input.wallet)
   const snapshot = await input.portfolioReader.getWalletSnapshot(address, {
     chainId: preferredChainId,
   })

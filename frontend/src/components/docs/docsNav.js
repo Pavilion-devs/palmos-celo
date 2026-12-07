@@ -30,21 +30,21 @@ export const docGroups = [
     label: 'Integrations',
     items: [
       {
-        id: 'byreal',
-        label: 'Byreal integration',
+        id: 'altana',
+        label: 'Altana wallets',
         sub: [
-          { id: 'byreal-capabilities', label: 'Capabilities' },
-          { id: 'byreal-custody', label: 'Custody path' },
-          { id: 'byreal-tools', label: 'Agent tools' },
+          { id: 'altana-session', label: 'Session keys' },
+          { id: 'altana-grant', label: 'Grant and revoke' },
+          { id: 'altana-x402', label: 'Paying over x402' },
         ],
       },
       {
-        id: 'mantle',
-        label: 'Mantle layer',
+        id: 'self',
+        label: 'Self Agent ID',
         sub: [
-          { id: 'mantle-identity', label: 'ERC-8004 identity' },
-          { id: 'mantle-log', label: 'Decision log' },
-          { id: 'mantle-vault', label: 'Same-vault signing' },
+          { id: 'self-gate', label: 'Human-backed agents' },
+          { id: 'self-budget', label: 'Per-human limits' },
+          { id: 'self-register', label: 'Register an agent' },
         ],
       },
     ],

@@ -1,3 +1,4 @@
+import { resolvePortfolioAddress } from '../../integrations/portfolio/celoPortfolioReader.js'
 import type {
   ActionRequestKind,
   ActionRequestSource,
@@ -421,7 +422,7 @@ export async function buildDashboardTransactions(input: {
         const wallet = agent.walletId
           ? await input.workspace.walletRegistry.get(agent.walletId)
           : undefined
-        const address = wallet?.address?.trim() ?? ''
+        const address = resolvePortfolioAddress(agent, wallet)
         if (!address) {
           continue
         }

@@ -1,3 +1,4 @@
+import { resolvePortfolioAddress } from '../../integrations/portfolio/celoPortfolioReader.js'
 import { FileWalletRegistry } from '../../../runtime/index.js'
 import type { WalletRegistry } from '../../../runtime/wallets/WalletRegistry.js'
 import type { ShowcaseSnapshot } from '../../projections/buildShowcaseSnapshot.js'
@@ -144,9 +145,10 @@ export async function buildDashboardAgentWalletList(input: {
     agents: await Promise.all(
       agents.map(async (agent) => {
         const preferredChainId = agent.policyConfig?.allowedChains?.[0]
-        const walletAddress = agent.walletId
-          ? walletsById.get(agent.walletId)?.address?.trim()
-          : undefined
+        const walletAddress = resolvePortfolioAddress(
+          agent,
+          agent.walletId ? walletsById.get(agent.walletId) : undefined,
+        )
         const portfolio = await loadPortfolioSnapshot({
           portfolioReader: input.portfolioReader,
           address: walletAddress ?? '',

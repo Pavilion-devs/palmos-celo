@@ -1,3 +1,4 @@
+import { resolvePortfolioAddress } from '../../integrations/portfolio/celoPortfolioReader.js'
 import type { WalletRecord } from '../../../runtime/contracts/wallet.js'
 import type { AgentRecord } from '../../store/AgentRegistry.js'
 import type { OwsAccessRecord } from '../../store/OwsAccessRegistry.js'
@@ -71,7 +72,7 @@ function readWalletAddress(input: {
   wallet?: WalletRecord
   agent: AgentRecord
 }): string {
-  return input.wallet?.address?.trim() || ''
+  return resolvePortfolioAddress(input.agent, input.wallet)
 }
 
 function formatAllowedVendorLabels(agent: AgentRecord): string[] {

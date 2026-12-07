@@ -334,8 +334,8 @@ export default function DocsPage() {
               Build on PalmOS
             </h1>
             <p className="mt-4 max-w-2xl text-[15px] leading-7 text-white/55">
-              Governed wallets for autonomous agents — policy guardrails, vault
-              custody, and an on-chain audit trail across Solana and Mantle.
+              Governed wallets for autonomous agents — policy guardrails, on-chain
+              spend limits, and an audit trail on Celo (Altana, Self Agent ID, x402).
               Everything you need to connect an agent and ship.
             </p>
           </div>
