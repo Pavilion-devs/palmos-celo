@@ -1,0 +1,52 @@
+{
+  "name": "@getpalmos/agent",
+  "version": "0.2.0",
+  "description": "PalmOS SDK client + CLI for external agents — governed, on-chain wallet actions.",
+  "type": "module",
+  "license": "MIT",
+  "author": "PalmOS",
+  "homepage": "https://www.getpalmos.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pavilion-devs/palmos.git",
+    "directory": "packages/agent"
+  },
+  "bugs": {
+    "url": "https://github.com/Pavilion-devs/palmos/issues"
+  },
+  "files": [
+    "dist",
+    "examples",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "bin": {
+    "palmos-agent": "./dist/cli.js"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "palmos",
+    "agent",
+    "pusd",
+    "solana",
+    "payments",
+    "ai"
+  ],
+  "sideEffects": false
+}

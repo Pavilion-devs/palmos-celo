@@ -1,0 +1,99 @@
+# Dependencies
+node_modules/
+
+# Environment
+.env
+.env.local
+
+# Build output
+frontend/dist/
+frontend/node_modules/
+# PalmOS packages are built on publish (prepublishOnly); don't commit dist.
+packages/agent/dist/
+packages/mcp/dist/
+
+# OS
+.DS_Store
+
+# Planning / internal docs — keep locally, don't ship
+docs/
+!docs/
+docs/*
+!docs/production-readiness-roadmap.md
+!docs/database/
+!docs/database/*.md
+!docs/database/*.sql
+examples/
+!packages/agent/examples/
+!packages/agent/examples/*.mjs
+architecture-handoff.md
+dashboard.md
+live-dashboard-scope.md
+plan.md
+scope.md
+terminal-demo.md
+prd.md
+sdk.md
+judgeacess.md
+dashboard-cards-reuse-plan.md
+dashboard-rewire-handoff.md
+dashboard-ui.md
+onboarding-engine.md
+dashboard-app-shell-plan.md
+public-access-handoff.md
+real-pusd-proof.md
+umbra-migration.md
+
+# Local agent/runtime workspace artifacts
+.vercel/
+.superstack/
+storage/
+!src/storage/
+!src/storage/**
+ows-home/
+xmtp-local.db3
+waitlist-submissions.json
+*.log
+
+# Render deployment config (deploying via Vercel/GitHub instead)
+render.yaml
+
+# Separate experimental scaffold — not part of PalmOS
+cards/
+
+# Internal assets
+assets/*concepts*.png
+assets/logo-with-background.png
+
+# Temp / runtime
+/tmp/
+*.db3
+bun.lock
+
+# Large media + working artifacts — keep local, don't commit to git history
+frontend/public/Main.mp4
+frontend/public/Untitled
+frontend/public/ig_*.png
+palmos-codex-conversation.md
+.agents/
+.claude/skills/
+skills-lock.json
+article-draft.md
+article-source-notes.md
+structure.md
+brand-board.html
+font-lab.html
+video/
+pusd-vision-banner/
+assets/logos/
+assets/pusdbanner.png
+
+# Local-only: planning docs, tooling, pitch/video scripts (kept locally, not shipped to the production repo)
+byrealintegration.md
+architecture.md
+docs.md
+palmos-architecture.html
+truefoundry-video-script.md
+truefoundry/
+scripts/clip.mjs
+scripts/shot-arch.mjs

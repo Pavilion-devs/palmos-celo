@@ -1,0 +1,61 @@
+{
+  "name": "@getpalmos/mcp",
+  "version": "0.2.0",
+  "description": "Model Context Protocol server for PalmOS — governed Byreal swaps, CLMM liquidity, and agent-wallet actions for Claude Code, Codex, and other MCP clients.",
+  "type": "module",
+  "license": "MIT",
+  "author": "PalmOS",
+  "homepage": "https://www.getpalmos.xyz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Pavilion-devs/palmos.git",
+    "directory": "packages/mcp"
+  },
+  "bugs": {
+    "url": "https://github.com/Pavilion-devs/palmos/issues"
+  },
+  "bin": {
+    "palmos-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "types": "./dist/index.d.ts",
+  "main": "./dist/index.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepublishOnly": "npm run build"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "keywords": [
+    "palmos",
+    "mcp",
+    "model-context-protocol",
+    "agent",
+    "byreal",
+    "solana",
+    "defi",
+    "liquidity",
+    "swap",
+    "claude",
+    "codex"
+  ],
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.29.0"
+  },
+  "devDependencies": {
+    "@types/node": "^25.5.2"
+  }
+}

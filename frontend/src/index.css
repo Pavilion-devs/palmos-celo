@@ -1,0 +1,400 @@
+@import 'tailwindcss';
+
+@theme {
+  --font-sans: 'Geist', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'Geist Mono', ui-monospace, 'SF Mono', monospace;
+
+  /* Neutrals — Jaguar dashboard foundation */
+  --color-page: #ececec;
+  --color-card: #ffffff;
+  --color-card-muted: #f7f7f5;
+  --color-ink: #111614;
+  --color-ink-dim: #5e6b65;
+  --color-muted: #9aa39f;
+  --color-line: #ececec;
+
+  /* Greens — signature ramp */
+  --color-forest: #14593a;
+  --color-green-2: #1e7a52;
+  --color-bright: #2ea86b;
+  --color-green-light: #cfe8d9;
+  --color-green-pale: #e8f3ec;
+  --color-field: #0f1f15;
+
+  /* Status */
+  --color-amber: #e89c2a;
+  --color-pink: #e26a7c;
+
+  /* ---- Dashboard redesign: dark lime-on-black system (additive, no collisions
+     with the light landing tokens above; the redesign wrapper opts in via
+     bg-background so the landing stays light) ---- */
+  --color-background: #0a0b0a;
+  --color-foreground: #f4f6f3;
+  --color-panel: #121512;
+  --color-panel-2: #16191a;
+  --color-sidebar: #0d0f0d;
+  --color-sidebar-accent: #16191a;
+  --color-lime: #c6f94e;
+  --color-lime-hover: #d4fb6a;
+  --color-primary-foreground: #0a0b0a;
+  --color-hairline: #232823;
+  --color-muted-foreground: #9aa39f;
+  --color-pending: #e8a93a;
+  --color-blocked: #ff5c5c;
+
+  --radius: 22px;
+  --radius-sm: 14px;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: var(--font-sans);
+  background-color: #ececec;
+  color: #111614;
+  margin: 0;
+  min-height: 100vh;
+}
+
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #ececec;
+}
+::-webkit-scrollbar-thumb {
+  background: #cfd6d2;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #9aa39f;
+}
+
+/* The redesign dashboard is dark — when it is mounted, switch the page base and
+   scrollbars to the dark system so the light landing scrollbar/body never bleeds
+   through (e.g. the white strip on the right). The light landing above is left
+   untouched (these rules only apply while a .redesign-root is present). */
+body:has(.redesign-root) {
+  background-color: var(--color-background);
+}
+.redesign-root,
+body:has(.redesign-root) {
+  scrollbar-color: var(--color-hairline) var(--color-background);
+}
+.redesign-root ::-webkit-scrollbar-track,
+body:has(.redesign-root)::-webkit-scrollbar-track {
+  background: var(--color-background);
+}
+.redesign-root ::-webkit-scrollbar-thumb,
+body:has(.redesign-root)::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+}
+.redesign-root ::-webkit-scrollbar-thumb:hover,
+body:has(.redesign-root)::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted-foreground);
+}
+
+/* The single saturated moment — Jaguar .card.dark blown up to a field */
+.hero-field {
+  background-color: #0f1f15;
+  background-image:
+    radial-gradient(62% 52% at 50% -4%, rgba(46, 168, 107, 0.35), transparent 70%),
+    radial-gradient(40% 40% at 88% 14%, rgba(46, 168, 107, 0.14), transparent 72%),
+    repeating-linear-gradient(
+      135deg,
+      rgba(255, 255, 255, 0.022) 0,
+      rgba(255, 255, 255, 0.022) 1px,
+      transparent 1px,
+      transparent 12px
+    );
+}
+
+/* Palm-fan mark — mint leaves on the dark field */
+.palm-hero-mark {
+  position: relative;
+  width: 86px;
+  height: 86px;
+  margin-bottom: 28px;
+  animation: palmFloat 7s ease-in-out infinite;
+}
+
+.palm-stem {
+  position: absolute;
+  left: 41px;
+  top: 22px;
+  width: 3px;
+  height: 58px;
+  background: linear-gradient(180deg, rgba(207, 232, 217, 0.9), rgba(46, 168, 107, 0.08));
+  transform: rotate(10deg);
+  transform-origin: top center;
+}
+
+.palm-leaf {
+  position: absolute;
+  left: 41px;
+  top: 19px;
+  width: 3px;
+  height: 42px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, rgba(207, 232, 217, 0.96), rgba(46, 168, 107, 0.12));
+  transform-origin: bottom center;
+  animation: palmSway 4.8s ease-in-out infinite;
+}
+
+.palm-leaf-1 {
+  transform: rotate(-72deg);
+}
+
+.palm-leaf-2 {
+  transform: rotate(-52deg);
+  animation-delay: 90ms;
+}
+
+.palm-leaf-3 {
+  transform: rotate(-32deg);
+  animation-delay: 180ms;
+}
+
+.palm-leaf-4 {
+  transform: rotate(-12deg);
+  animation-delay: 270ms;
+}
+
+.palm-leaf-5 {
+  transform: rotate(8deg);
+  animation-delay: 360ms;
+}
+
+.palm-leaf-6 {
+  transform: rotate(28deg);
+  animation-delay: 450ms;
+}
+
+.palm-leaf-7 {
+  transform: rotate(48deg);
+  animation-delay: 540ms;
+}
+
+.palm-leaf-8 {
+  transform: rotate(68deg);
+  animation-delay: 630ms;
+}
+
+.palm-leaf-9 {
+  height: 34px;
+  transform: rotate(88deg);
+  animation-delay: 720ms;
+}
+
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+
+@keyframes slideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes palmFloat {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes palmSway {
+  0%,
+  100% {
+    filter: brightness(1);
+  }
+  50% {
+    filter: brightness(1.3);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+  }
+
+  .palm-hero-mark,
+  .palm-leaf {
+    animation: none;
+  }
+}
+
+/* ============================================================
+   LANDING (dark + lime) — ported from the editorial template.
+   Tailwind v4 has no JIT animation config, so the entry/reveal/
+   flashlight effects are authored as plain CSS classes here.
+   ============================================================ */
+
+/* Keep the page base + scrollbars dark while the landing is mounted, so the
+   light body never bleeds through on overscroll (mirrors .redesign-root above). */
+body:has(.landing-dark) {
+  background-color: var(--color-background);
+}
+.landing-dark ::-webkit-scrollbar-track,
+body:has(.landing-dark)::-webkit-scrollbar-track {
+  background: var(--color-background);
+}
+.landing-dark ::-webkit-scrollbar-thumb,
+body:has(.landing-dark)::-webkit-scrollbar-thumb {
+  background: var(--color-hairline);
+}
+.landing-dark ::-webkit-scrollbar-thumb:hover,
+body:has(.landing-dark)::-webkit-scrollbar-thumb:hover {
+  background: var(--color-muted-foreground);
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+.text-pretty {
+  text-wrap: pretty;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* --- entry animations (run once on mount) --- */
+.animate-blur-in {
+  opacity: 0;
+  filter: blur(12px);
+  transform: translateY(20px);
+  animation: landingBlurIn 1s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.animate-fade-in {
+  opacity: 0;
+  animation: landingFadeIn 1s ease-out forwards;
+}
+@keyframes landingBlurIn {
+  to {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+@keyframes landingFadeIn {
+  to {
+    opacity: 1;
+  }
+}
+
+.stagger-1 {
+  animation-delay: 100ms;
+}
+.stagger-2 {
+  animation-delay: 200ms;
+}
+.stagger-3 {
+  animation-delay: 300ms;
+}
+.stagger-4 {
+  animation-delay: 400ms;
+}
+.stagger-5 {
+  animation-delay: 500ms;
+}
+.stagger-6 {
+  animation-delay: 600ms;
+}
+.stagger-7 {
+  animation-delay: 700ms;
+}
+
+/* --- scroll reveal: RevealManager toggles `.is-revealed` on intersection --- */
+.scroll-fade-in {
+  opacity: 0;
+  filter: blur(6px);
+  transform: translateY(18px);
+  transition:
+    opacity 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    filter 0.7s cubic-bezier(0.16, 1, 0.3, 1),
+    transform 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.scroll-fade-in.is-revealed {
+  opacity: 1;
+  filter: blur(0);
+  transform: none;
+}
+
+/* --- hover flashlight glow on bordered cards (FlashlightLayer sets --mouse-*) --- */
+.flashlight-target {
+  position: relative;
+  overflow: hidden;
+}
+.flashlight-target::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  background: radial-gradient(
+    600px circle at var(--mouse-x, 50%) var(--mouse-y, 0),
+    rgba(198, 249, 78, 0.15),
+    transparent 40%
+  );
+  z-index: 0;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.flashlight-target::after {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: radial-gradient(
+    800px circle at var(--mouse-x, 50%) var(--mouse-y, 0),
+    rgba(255, 255, 255, 0.025),
+    transparent 40%
+  );
+  z-index: 1;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+  pointer-events: none;
+}
+.flashlight-target:hover::before,
+.flashlight-target:hover::after {
+  opacity: 1;
+}
+.flashlight-content {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-blur-in,
+  .animate-fade-in {
+    animation: none;
+    opacity: 1;
+    filter: none;
+    transform: none;
+  }
+  .scroll-fade-in {
+    opacity: 1;
+    filter: none;
+    transform: none;
+    transition: none;
+  }
+}
