@@ -21,6 +21,11 @@ function supportsChain(profile: SignerProfile, chainId: string): boolean {
 const DEFAULT_SUPPORTED_CHAINS = [
   'base',
   'base-sepolia',
+  // Celo (Altana smart agentic wallets). Same chain, the spellings agents send.
+  'celo',
+  'celo-sepolia',
+  'eip155:42220',
+  'eip155:11142220',
   'ethereum',
   'solana-mainnet',
   'solana-devnet',

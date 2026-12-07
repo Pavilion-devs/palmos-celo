@@ -15,6 +15,8 @@ import type { DashboardOperationalAlertDispatcher } from './operationalAlerts.js
 import type { DashboardMutationIdempotencyStore } from './mutationIdempotency.js'
 import type { AgentSpendWorkspace } from '../../workspace/loadWorkspace.js'
 import type { Env } from './shared.js'
+import type { AltanaExecutor } from '../../integrations/altana/executor.js'
+import type { X402ServiceCatalog } from '../../integrations/x402/serviceCatalog.js'
 
 export type LocalPusdServerHandle = {
   port: number
@@ -28,6 +30,10 @@ export type DashboardRouteContext = {
   workspace: AgentSpendWorkspace
   palmosClient: PalmosClient
   owsClient?: OwsClient
+  // Celo: acts for Altana-backed agents through their session keys (PLAN.md §3).
+  altanaExecutor?: AltanaExecutor
+  // Celo x402 services an Altana-backed agent may buy (paid from its own wallet).
+  celoX402Catalog: X402ServiceCatalog
   portfolioReader?: PortfolioReader
   portfolioSnapshotRegistry?: PortfolioSnapshotRegistry
   xmtpNotifier?: XmtpNotifier

@@ -1160,6 +1160,7 @@ export function registerSystemRoutes(
               agentRegistry: context.workspace.agentRegistry,
               actionRequests: context.workspace.actionRequestRegistry!,
               owsClient: context.owsClient,
+              altanaExecutor: context.altanaExecutor,
             },
             {
               actionRequestId: executionId,
@@ -1177,6 +1178,7 @@ export function registerSystemRoutes(
               paidCalls: context.workspace.paidCallRegistry,
               palmosClient: context.palmosClient,
               owsClient: context.owsClient,
+              altanaExecutor: context.altanaExecutor,
               serviceCatalog: await context.buildPalmosServiceCatalog(),
               xmtpNotifier: context.xmtpNotifier,
               env: context.env,

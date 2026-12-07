@@ -31,6 +31,9 @@ export type DashboardApiErrorCode =
   | 'request_body_too_large'
   | 'invalid_json_body'
   | 'internal_error'
+  | 'altana_unavailable'
+  | 'altana_dev_only'
+  | 'altana_failed'
 
 export type DashboardApiErrorBody = {
   ok: false

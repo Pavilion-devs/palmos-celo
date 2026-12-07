@@ -27,7 +27,10 @@ import {
 import {
   type X402ServiceCatalog,
 } from '../integrations/x402/serviceCatalog.js'
-import { type X402Client } from '../integrations/x402/client.js'
+import { X402Client } from '../integrations/x402/client.js'
+import { AltanaStoppedError, type AltanaExecutor } from '../integrations/altana/executor.js'
+import { altanaErrorCode } from '../integrations/altana/outcomes.js'
+import { celoTxUrl } from '../integrations/altana/config.js'
 import type { OwsClient } from '../integrations/ows/client.js'
 import type { XmtpNotifier } from '../integrations/xmtp/client.js'
 import {
@@ -75,6 +78,8 @@ export type ExecutePaidServiceCallDependencies = RequestPaidActionDependencies &
   palmosClient?: PalmosClient
   x402Client?: X402Client
   owsClient?: OwsClient
+  // Altana-backed agents pay x402 from their own Altana wallet (session key, on-chain cap).
+  altanaExecutor?: AltanaExecutor
   serviceCatalog?: PalmosServiceCatalog | X402ServiceCatalog
   xmtpNotifier?: XmtpNotifier
   createId?: (prefix: string) => string
@@ -198,7 +203,9 @@ function readHeader(
 function parseXPaymentResponseHeader(
   headers: Record<string, string>,
 ): ParsedXPaymentResponse | undefined {
-  const encoded = readHeader(headers, 'x-payment-response')
+  // x402 v1 used X-PAYMENT-RESPONSE; v2 (Celo's facilitator) uses PAYMENT-RESPONSE.
+  const encoded =
+    readHeader(headers, 'x-payment-response') ?? readHeader(headers, 'payment-response')
   if (!encoded) {
     return undefined
   }
@@ -837,6 +844,10 @@ export async function continueRuntimeBoundPaidExecution(
     input.agent.owsWalletName != null &&
     deps.owsClient.supportsPaymentChain(service.chainId) &&
     (!isPalmosRail || settlementMode === 'ows')
+  const altanaX402Eligible =
+    !isPalmosRail &&
+    input.agent.walletBackend === 'altana' &&
+    deps.altanaExecutor != null
   const palmosClientEligible =
     deps.palmosClient != null &&
     (!isPalmosRail ||
@@ -889,7 +900,7 @@ export async function continueRuntimeBoundPaidExecution(
     }
   }
 
-  if (!isPalmosRail && !deps.x402Client && !owsPayEligible) {
+  if (!isPalmosRail && !deps.x402Client && !owsPayEligible && !altanaX402Eligible) {
     const pendingRecord: PaidCallRecord = {
       ...input.execution,
       status: 'waiting_for_execution',
@@ -911,7 +922,11 @@ export async function continueRuntimeBoundPaidExecution(
 
   try {
     const palmosClient = deps.palmosClient
-    const x402Client = deps.x402Client
+    // Altana agents pay from their own wallet through their session key; others use the
+    // workspace x402 buyer wallet as before.
+    const x402Client = altanaX402Eligible
+      ? new X402Client(deps.altanaExecutor!.x402FetchFor(input.agent.agentId))
+      : deps.x402Client
     const expectedPusdPayment = isPalmosRail
       ? buildExpectedPusdPaymentInstruction({
           agent: input.agent,
@@ -1027,7 +1042,9 @@ export async function continueRuntimeBoundPaidExecution(
       responseSettlement?.signature
     const transactionExplorerUrl = isPalmosRail
       ? buildSolscanTransactionUrl(transactionSignature, service.chainId)
-      : undefined
+      : altanaX402Eligible
+        ? celoTxUrl(deps.altanaExecutor!.config, transactionSignature)
+        : undefined
     const updatedAt = deps.now?.() ?? new Date().toISOString()
     const refreshedRun = await finalizeRuntimeRunFromPaidExecution({
       deps,
@@ -1111,10 +1128,13 @@ export async function continueRuntimeBoundPaidExecution(
         refreshedRun?.currentPhase ??
         currentRun?.currentPhase ??
         input.execution.runtimePhase,
-      errorCode: classifyExecutionError({
-        isPalmosRail,
-        message,
-      }),
+      errorCode:
+        error instanceof AltanaStoppedError
+          ? altanaErrorCode(error.outcome) ?? 'altana.execution_failed'
+          : classifyExecutionError({
+              isPalmosRail,
+              message,
+            }),
       errorMessage: message,
     }
     await deps.paidCalls?.put(failedRecord)

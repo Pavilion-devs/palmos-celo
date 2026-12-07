@@ -279,6 +279,36 @@ export function buildAgentSettlementReadiness(input: {
     }
   }
 
+  if (settlementMode === 'altana-celo') {
+    if (!input.agent.altanaWalletAddress) {
+      checks.push(
+        check(
+          'altana.wallet_missing',
+          'Altana settlement needs the owner\'s Altana wallet; grant this agent a session key first.',
+          'blocked',
+        ),
+      )
+    }
+    if (!/^0x[0-9a-fA-F]{64}$/.test(input.env.ALTANA_SESSION_SECRET_KEY?.trim() ?? '')) {
+      checks.push(
+        check(
+          'altana.session_secret_missing',
+          'ALTANA_SESSION_SECRET_KEY (32-byte hex) is required to store session keys encrypted.',
+          'blocked',
+        ),
+      )
+    }
+    if (!input.env.LOOPS_ATTRIBUTION_CODE?.trim()) {
+      checks.push(
+        check(
+          'altana.attribution_missing',
+          'LOOPS_ATTRIBUTION_CODE is empty: Celo transactions would not be credited to the hackathon entry.',
+          'warning',
+        ),
+      )
+    }
+  }
+
   if (privacyMode !== 'disabled') {
     if (input.agent.policyConfig.umbra?.mixerRequired !== true) {
       checks.push(
@@ -383,6 +413,16 @@ async function buildServiceModeReadiness(input: {
     )
   }
 
+  if (input.mode === 'altana-celo' && input.service.paymentRail === PALMOS_PAYMENT_RAIL) {
+    checks.push(
+      check(
+        'altana.rail_unsupported',
+        'PUSD services settle on Solana; Altana wallets pay Celo x402 services and USDC/USDT transfers.',
+        'blocked',
+      ),
+    )
+  }
+
   if (
     input.mode === 'ows' &&
     input.service.paymentRail === PALMOS_PAYMENT_RAIL &&
@@ -433,6 +473,14 @@ export async function buildServiceSettlementReadiness(input: {
     }),
     ows: await buildServiceModeReadiness({
       mode: 'ows',
+      service: input.service,
+      registeredService: input.registeredService,
+      recipient,
+      env: input.env,
+      lookup: input.lookup,
+    }),
+    'altana-celo': await buildServiceModeReadiness({
+      mode: 'altana-celo',
       service: input.service,
       registeredService: input.registeredService,
       recipient,

@@ -1265,6 +1265,7 @@ test('SDK tool helpers expose services, status, and policy checks', () => {
       'check_policy',
       'get_agent_status',
       'get_wallet_context',
+      'get_session',
     ],
   )
   assert.equal(isSdkToolName('check_policy'), true)

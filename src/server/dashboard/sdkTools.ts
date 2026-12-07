@@ -18,6 +18,7 @@ export const SDK_TOOL_NAMES = [
   'check_policy',
   'get_agent_status',
   'get_wallet_context',
+  'get_session',
 ] as const
 
 export type SdkToolName = (typeof SDK_TOOL_NAMES)[number]
@@ -264,6 +265,16 @@ export const SDK_TOOL_DEFINITIONS = [
       properties: {},
     },
   },
+  {
+    name: 'get_session',
+    description:
+      'Return this agent\'s Altana session on Celo: the wallet it acts from, its on-chain spend caps, the contracts it may call, when it expires, and whether the owner revoked it. Anything outside these limits reverts on-chain.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      properties: {},
+    },
+  },
 ] satisfies Array<{
   name: SdkToolName
   description: string
@@ -285,7 +296,13 @@ export function readSdkToolInput(value: unknown): Record<string, unknown> {
 
 export function buildSdkServiceSummaries(input: {
   agent: AgentRecord
-  serviceCatalog: PalmosServiceCatalog
+  serviceCatalog: Record<
+    string,
+    Pick<
+      PalmosServiceCatalog[string],
+      'serviceId' | 'label' | 'vendorId' | 'chainId' | 'expectedAmount' | 'visible'
+    > & { assetSymbol: string; paymentRail: string }
+  >
 }): SdkServiceSummary[] {
   const allowedVendorIds = new Set(
     input.agent.policyConfig.allowedVendors.map((vendor) => vendor.vendorId),

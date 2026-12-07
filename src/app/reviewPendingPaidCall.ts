@@ -35,6 +35,7 @@ export type ReviewPendingPaidCallDependencies = {
   palmosClient?: PalmosClient
   x402Client?: X402Client
   owsClient?: OwsClient
+  altanaExecutor?: import('../integrations/altana/executor.js').AltanaExecutor
   serviceCatalog?: PalmosServiceCatalog | X402ServiceCatalog
   xmtpNotifier?: XmtpNotifier
   env?: Record<string, string | undefined>

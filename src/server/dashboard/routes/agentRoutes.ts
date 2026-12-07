@@ -6,6 +6,7 @@ import { registerAgentOnboardingRoutes } from './agentOnboardingRoutes.js'
 import { registerAgentRunRoutes } from './agentRunRoutes.js'
 import { registerAgentWalletContextRoutes } from './agentWalletContextRoutes.js'
 import { registerAgentWalletCycleRoutes } from './agentWalletCycleRoutes.js'
+import { registerAgentSessionRoutes } from './agentSessionRoutes.js'
 
 export function registerAgentRoutes(
   app: express.Express,
@@ -17,4 +18,5 @@ export function registerAgentRoutes(
   registerAgentRunRoutes(app, context)
   registerAgentWalletContextRoutes(app, context)
   registerAgentWalletCycleRoutes(app, context)
+  registerAgentSessionRoutes(app, context)
 }

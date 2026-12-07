@@ -12,6 +12,9 @@ import {
 import type { ActionRequestRecord, ActionRequestRegistry, ActionRequestSource } from '../store/ActionRequestRegistry.js'
 import type { AgentRecord, AgentRegistry } from '../store/AgentRegistry.js'
 import type { OwsClient } from '../integrations/ows/client.js'
+import type { AltanaExecutor } from '../integrations/altana/executor.js'
+import { altanaErrorCode } from '../integrations/altana/outcomes.js'
+import { celoTxUrl, resolveCeloChainId } from '../integrations/altana/config.js'
 import { readSolanaRpcUrlFromEnv } from '../integrations/pusd/constants.js'
 import {
   resolveSplAssetSettlement,
@@ -39,6 +42,9 @@ export type RequestAssetTransferDependencies = {
   // settled for real on-chain through this client (instead of the deterministic
   // runtime broadcast). Cluster follows PUSD_SOLANA_NETWORK — works on mainnet.
   owsClient?: OwsClient
+  // When present, approved transfers for Altana-backed agents settle on Celo through
+  // the agent's Altana session key (on-chain cap/allowlist/expiry). PLAN.md §3.
+  altanaExecutor?: AltanaExecutor
   now?: () => string
   createId?: (prefix: string) => string
 }
@@ -163,6 +169,121 @@ async function settleAssetTransferViaOws(input: {
           : 'OWS Solana settlement failed after approval.',
     }
   }
+}
+
+// Settle an approved transfer from the agent's Altana smart wallet on Celo, through the
+// session key the owner granted. PalmOS policy already allowed it (inner layer); Altana
+// enforces the on-chain cap/allowlist/expiry (outer layer). Any stop, by the SDK before
+// sending or by the chain, becomes a `blocked` record with an `altana.*` code, never a
+// fake success.
+async function settleAssetTransferViaAltana(input: {
+  deps: RequestAssetTransferDependencies
+  agent: AgentRecord
+  record: ActionRequestRecord
+  decision: 'approved' | 'rejected' | string
+}): Promise<ActionRequestRecord> {
+  const { deps, agent, record } = input
+  const runtimeKind = mapActionRequestKindFromStatus(record.status)
+  if (
+    input.decision !== 'approved' ||
+    !deps.altanaExecutor ||
+    agent.walletBackend !== 'altana' ||
+    (runtimeKind !== 'executed' && runtimeKind !== 'waiting_for_execution') ||
+    record.target.kind !== 'address'
+  ) {
+    return record
+  }
+
+  const assetSymbol = record.value?.assetSymbol
+  const amount = record.value?.amount
+  const destination = record.target.address
+  if (!assetSymbol || !amount || !destination) {
+    return record
+  }
+  const chainId = resolveCeloChainId(record.target.chainId)
+  if (chainId === undefined) {
+    return {
+      ...record,
+      status: 'failed',
+      errorCode: 'altana.unsupported_chain',
+      errorMessage: `Altana wallets settle on Celo; this transfer targets ${record.target.chainId}.`,
+    }
+  }
+
+  const outcome = await deps.altanaExecutor.transfer({
+    agentId: agent.agentId,
+    token: assetSymbol,
+    to: destination,
+    amount,
+  })
+  const config = deps.altanaExecutor.config
+  const baseContext = {
+    ...record.requestContext,
+    settlementBackend: 'altana',
+    settlementChainId: chainId,
+    settlementAsset: outcome.token?.symbol ?? assetSymbol,
+    altanaOutcome: outcome.status,
+  }
+
+  if (outcome.status === 'confirmed' || outcome.status === 'pending') {
+    const hash = outcome.transactionHash
+    return {
+      ...record,
+      status: outcome.status === 'confirmed' ? 'executed' : 'waiting_for_execution',
+      errorCode: undefined,
+      errorMessage: undefined,
+      resultRef: hash ?? record.resultRef,
+      runtimeRefs: {
+        ...record.runtimeRefs,
+        intentIds: record.runtimeRefs?.intentIds ?? [],
+        broadcastRefs: hash ? [hash] : record.runtimeRefs?.broadcastRefs ?? [],
+      },
+      requestContext: {
+        ...baseContext,
+        settlementSignature: hash,
+        settlementExplorerUrl: celoTxUrl(config, hash),
+        altanaCallsId: outcome.callsId,
+      },
+    }
+  }
+
+  if (outcome.status === 'stopped') {
+    return {
+      ...record,
+      status: 'blocked',
+      errorCode: altanaErrorCode(outcome),
+      errorMessage: outcome.message,
+      resultRef: outcome.transactionHash ?? record.resultRef,
+      requestContext: {
+        ...baseContext,
+        altanaStopReason: outcome.reason,
+        altanaStoppedBy: outcome.stoppedBy,
+        settlementSignature: outcome.transactionHash,
+        settlementExplorerUrl: celoTxUrl(config, outcome.transactionHash),
+      },
+    }
+  }
+
+  return {
+    ...record,
+    status: 'failed',
+    errorCode: altanaErrorCode(outcome),
+    errorMessage: outcome.message,
+    requestContext: baseContext,
+  }
+}
+
+/** Real settlement for whichever wallet backend the agent uses. */
+async function settleAssetTransfer(input: {
+  deps: RequestAssetTransferDependencies
+  agent: AgentRecord
+  record: ActionRequestRecord
+  decision: 'approved' | 'rejected' | string
+}): Promise<ActionRequestRecord> {
+  if (input.agent.walletBackend === 'altana') {
+    return settleAssetTransferViaAltana(input)
+  }
+  return settleAssetTransferViaOws(input)
 }
 
 export type RequestAssetTransferResult =
@@ -1025,7 +1146,7 @@ export async function requestAssetTransfer(
   })
 
   const finalStatus = mapRunToActionRequestStatus(turn.run)
-  const finalRecord = buildRuntimeBackedActionRequest({
+  const runtimeFinalRecord = buildRuntimeBackedActionRequest({
     record: policyChecked,
     at: nowIso(deps),
     turn,
@@ -1036,6 +1157,17 @@ export async function requestAssetTransfer(
         ? turn.output.at(-1) ?? 'Runtime transfer execution failed.'
         : undefined,
   })
+  // Auto-approved (within policy) transfers for Altana agents settle on Celo right away.
+  // OWS agents keep their previous behaviour (real settlement only after human approval).
+  const finalRecord =
+    agent.walletBackend === 'altana'
+      ? await settleAssetTransferViaAltana({
+          deps,
+          agent,
+          record: runtimeFinalRecord,
+          decision: 'approved',
+        })
+      : runtimeFinalRecord
   await deps.actionRequests.put(finalRecord)
   const updatedAgent = updateAgentStatusFromTransfer({
     agent,
@@ -1046,6 +1178,15 @@ export async function requestAssetTransfer(
   await deps.agentRegistry.put(updatedAgent)
 
   const kind = mapActionRequestKindFromStatus(finalRecord.status)
+  if (kind === 'blocked') {
+    // Only reachable when Altana stopped the transfer (cap, allowlist, expiry, revoke).
+    return {
+      kind,
+      agent: updatedAgent,
+      actionRequest: finalRecord,
+      reason: finalRecord.errorMessage ?? 'Stopped by the agent\'s Altana session key.',
+    }
+  }
   if (kind === 'approval_pending') {
     return {
       kind,
@@ -1209,7 +1350,7 @@ export async function resolvePendingAssetTransferApproval(
   })
   // Replace the deterministic runtime broadcast with a real OWS on-chain
   // settlement for eligible (OWS-backed native-SOL) transfers.
-  const finalRecord = await settleAssetTransferViaOws({
+  const finalRecord = await settleAssetTransfer({
     deps,
     agent,
     record: runtimeFinalRecord,
@@ -1226,6 +1367,15 @@ export async function resolvePendingAssetTransferApproval(
   await deps.agentRegistry.put(updatedAgent)
 
   const kind = mapActionRequestKindFromStatus(finalRecord.status)
+  if (kind === 'blocked') {
+    // Only reachable when Altana stopped the transfer (cap, allowlist, expiry, revoke).
+    return {
+      kind,
+      agent: updatedAgent,
+      actionRequest: finalRecord,
+      reason: finalRecord.errorMessage ?? 'Stopped by the agent\'s Altana session key.',
+    }
+  }
   if (kind === 'approval_pending') {
     return {
       kind,

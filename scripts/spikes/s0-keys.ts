@@ -10,7 +10,7 @@
  *   SPIKE_RECIPIENT_PRIVATE_KEY  a payee we control, so test transfers are recoverable
  *   SPIKE_UNVERIFIED_AGENT_KEY   an agent key with no Self Agent ID (must be turned away)
  */
-import { appendFileSync, readFileSync } from 'fs'
+import { appendFileSync, readFileSync, writeFileSync } from 'fs'
 import { generatePrivateKey } from 'viem/accounts'
 import { addressOf, env } from './common.js'
 
@@ -21,7 +21,13 @@ const NAMES = [
   'SPIKE_UNVERIFIED_AGENT_KEY',
 ] as const
 
-const current = readFileSync('.env', 'utf8')
+let current = readFileSync('.env', 'utf8')
+// Phase 2: the session vault needs an encryption key. Fill it only if it is empty.
+if (/^ALTANA_SESSION_SECRET_KEY=\s*$/m.test(current)) {
+  current = current.replace(/^ALTANA_SESSION_SECRET_KEY=\s*$/m, `ALTANA_SESSION_SECRET_KEY=${generatePrivateKey()}`)
+  writeFileSync('.env', current)
+  console.log('Filled ALTANA_SESSION_SECRET_KEY (was empty)')
+}
 const lines: string[] = []
 for (const name of NAMES) {
   if (env[name]?.trim()) continue

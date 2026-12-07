@@ -202,6 +202,21 @@ Scripts: `scripts/spikes/` · run with `npm run spike:keys | spike:altana | spik
 - Dashboard API: `POST /agents/:id/session` (grant: admin-signed in the browser, see D1), `POST /agents/:id/session/revoke`, `GET /agents/:id/session`.
 - **Done when:** an agent tool call → policy → Altana tx on Celo mainnet (tagged), the over-cap call reverts, and after a revoke the agent is stopped. All visible through the API.
 
+#### Phase 2 status (7 Dec 2026): built, tested offline; live check waits on funds + Loops code
+| Piece | Where | Notes |
+|---|---|---|
+| Altana module | `src/integrations/altana/` (`config`, `sessionVault`, `executor`, `outcomes`) | Session key encrypted at rest (AES-256-GCM). PalmOS never holds the admin key. Lifecycle: prepared → active → revoked/expired. Every "the chain stopped the agent" path (SDK refusal, on-chain revert, revoked, expired, no session) becomes `stopped` with an `altana.*` reason, never a fake success |
+| Settlement mode | `AgentRecord.settlementMode = 'altana-celo'`, `walletBackend = 'altana'`, `altanaWalletAddress` | Readiness checks: wallet present, vault key set, Loops code (warning) |
+| Transfers | `src/app/requestAssetTransfer.ts` → `settleAssetTransferViaAltana` | Policy first (inner layer), then Altana. **Auto-approved transfers now settle for real** (the old OWS path only settled after a human approval). Approved-after-revoke is blocked with `altana.session_revoked` |
+| x402 paid calls | `src/app/executePaidServiceCall.ts` | Altana agents pay from their own wallet via `executor.x402FetchFor` (`fetchWithX402`). Reads the v2 `PAYMENT-RESPONSE` header. Celoscan links |
+| Celo x402 catalog + seller | `src/integrations/x402/celo.ts` | `palmos.celo.market_brief` (0.01 USDC) at `/x402/celo/market-brief`, mounted when `X402_API_KEY` + `X402_SELLER_PAY_TO` are set. Extra services via `CELO_X402_SERVICES`. Altana agents see only Celo services in `list_services` |
+| Session API | `src/server/dashboard/routes/agentSessionRoutes.ts` | `GET …/agents/:id/session`, `POST …/session/prepare`, `…/activate`, `…/revoked` (browser flow) + `…/dev-grant`, `…/dev-revoke` (only with `ALTANA_DEV_ADMIN_PRIVATE_KEY`). Audited as `agent.session.*` |
+| Agent SDK | `get_session` tool + `GET /api/sdk/v1/session` | Agent sees its caps, allowlist, expiry, revoke state (no key material) |
+| Runtime | `runtime/signing/SignerProfileRegistry.ts` | Celo chain ids added to the default signer profiles |
+| Tests | `tests/altana.test.ts` (16) | Vault encryption, prepare/activate mismatch, caps view, no-session / revoked / expired / cap-refusal / on-chain revert, and end-to-end policy → Altana transfers (auto, over-max blocked, approved-after-revoke blocked). **Full suite: 200 pass, 0 fail, 1 skipped (pre-existing)** |
+
+**Browser grant flow (Phase 4) confirmed from SDK source:** `grantSession` needs only the session signer's `address` + `publicKey` (secp256k1). So the browser can grant with a public-only signer built from `/session/prepare`, and PalmOS keeps the private half.
+
 ### Phase 3: Identity: Self Agent ID + ERC-8004 (Self track + both tracks' 8004 requirement)
 - `src/integrations/self/verifier.ts`: `SelfAgentVerifier.create().network('mainnet').sybilLimit(0).build()`. Raw-body capture in Express. Mount `verifier.auth()` on `/api/sdk/v1/*` (feature flag `REQUIRE_SELF_AGENT_ID=1`).
 - Per-human budget: middleware reads `req.agent.nullifier` and checks/updates `human_budgets` before the policy engine.

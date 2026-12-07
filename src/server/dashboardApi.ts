@@ -1,3 +1,8 @@
+import { createAltanaExecutorFromEnv } from '../integrations/altana/index.js'
+import {
+  createCeloX402SellerRouter,
+  createCeloX402ServiceCatalog,
+} from '../integrations/x402/celo.js'
 import express from 'express'
 import { join } from 'path'
 import {
@@ -108,6 +113,7 @@ async function main() {
   const workspace = loadAgentSpendWorkspace({ baseDir, env })
   const palmosClient = PalmosClient.fromEnv(env)
   const owsClient = workspace.owsClient ?? OwsClient.fromEnv(baseDir, env)
+  const altanaExecutor = createAltanaExecutorFromEnv(baseDir, env)
   const livePortfolioReader = SolanaPortfolioReader.fromEnv(env)
   const portfolioCacheTtlMs = Number(
     env.PALMOS_DASHBOARD_PORTFOLIO_CACHE_TTL_MS,
@@ -242,6 +248,8 @@ async function main() {
     workspace,
     palmosClient,
     owsClient,
+    altanaExecutor,
+    celoX402Catalog: createCeloX402ServiceCatalog({ env }),
     portfolioReader,
     portfolioSnapshotRegistry: workspace.portfolioSnapshotRegistry,
     xmtpNotifier,
@@ -262,6 +270,12 @@ async function main() {
   installDashboardAbuseProtection(app, env)
   installCors(app, env)
   registerPublicRoutes(app, context)
+  // PalmOS's own Celo x402 seller (public: the x402 payment is the gate). Mounted only when
+  // X402_API_KEY + X402_SELLER_PAY_TO are set. Settled by Celo's native facilitator.
+  const celoX402Seller = createCeloX402SellerRouter(env)
+  if (celoX402Seller) {
+    app.use(celoX402Seller)
+  }
   // SIWS sign-in routes (/api/auth/*) — the way IN. Registered before the
   // dashboard guard; they live outside /api/dashboard so the guard never blocks
   // them (docs/operator-auth-plan.md §4).

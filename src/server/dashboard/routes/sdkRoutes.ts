@@ -1,3 +1,4 @@
+import { AltanaExecutor } from '../../../integrations/altana/executor.js'
 import type express from 'express'
 import {
   authenticateAgentCredential,
@@ -326,17 +327,51 @@ async function buildSdkWalletHistoryResponse(input: {
   return true
 }
 
+/** The agent's own view of its Altana session (never includes key material). */
+async function buildSdkSessionResponse(input: {
+  context: DashboardRouteContext
+  auth: SdkAuthenticatedAgent
+}) {
+  const executor = input.context.altanaExecutor
+  const session =
+    executor && input.auth.agent.walletBackend === 'altana'
+      ? await executor.getSessionView(input.auth.agent.agentId)
+      : undefined
+  return {
+    ok: true,
+    agentId: input.auth.agent.agentId,
+    walletBackend: input.auth.agent.walletBackend ?? 'runtime',
+    session: session
+      ? {
+          status: session.status,
+          walletAddress: session.walletAddress,
+          chainId: session.chainId,
+          caps: AltanaExecutor.describeCaps(session),
+          calls: session.calls ?? [],
+          expiry: session.expiry,
+          secondsLeft: session.secondsLeft,
+          grantTx: session.explorer.grantTx,
+          revokeTx: session.explorer.revokeTx,
+        }
+      : null,
+  }
+}
+
 async function buildSdkServicesResponse(input: {
   auth: SdkAuthenticatedAgent
   context: DashboardRouteContext
 }) {
   const serviceCatalog = await input.context.buildPalmosServiceCatalog()
+  // Altana-backed agents (Celo) buy Celo x402 services; PUSD services stay for Solana agents.
+  const isAltanaAgent = input.auth.agent.walletBackend === 'altana'
   return {
     ok: true,
     agentId: input.auth.agent.agentId,
     services: buildSdkServiceSummaries({
       agent: input.auth.agent,
-      serviceCatalog,
+      serviceCatalog: isAltanaAgent
+        ? { ...input.context.celoX402Catalog }
+        : serviceCatalog,
     }),
   }
 }
@@ -358,7 +393,12 @@ async function executeSdkPayRequest(input: {
     return
   }
 
-  const serviceCatalog = await context.buildPalmosServiceCatalog()
+  // Altana-backed agents pay Celo x402 services from their own wallet (session key);
+  // everyone else uses the PalmOS (PUSD) catalog as before.
+  const isAltanaAgent = auth.agent.walletBackend === 'altana'
+  const serviceCatalog = isAltanaAgent
+    ? context.celoX402Catalog
+    : await context.buildPalmosServiceCatalog()
   if (!serviceCatalog[serviceId]) {
     sendDashboardApiError(res, 404, {
       code: 'not_found',
@@ -452,6 +492,7 @@ async function executeSdkPayRequest(input: {
       paidCalls: context.workspace.paidCallRegistry,
       palmosClient: context.palmosClient,
       owsClient: context.owsClient,
+      altanaExecutor: context.altanaExecutor,
       serviceCatalog,
       xmtpNotifier: context.xmtpNotifier,
       createId: idempotentExecutionId ? () => idempotentExecutionId : undefined,
@@ -588,6 +629,7 @@ async function executeSdkAssetTransferRequest(input: {
       kernel: context.workspace.kernel,
       agentRegistry: context.workspace.agentRegistry,
       actionRequests: context.workspace.actionRequestRegistry,
+      altanaExecutor: context.altanaExecutor,
       createId: idempotentActionRequestId
         ? (prefix) =>
             prefix === 'action_request'
@@ -1149,6 +1191,16 @@ export function registerSdkRoutes(
     res.json(buildSdkAgentStatus(auth))
   })
 
+  app.get('/api/sdk/v1/session', async (req, res) => {
+    context.operationalMetrics.increment('sdk.calls')
+    const auth = await authenticateSdkRequest({ req, context })
+    if (!auth) {
+      sendSdkAuthError(context, res)
+      return
+    }
+    res.json(await buildSdkSessionResponse({ context, auth }))
+  })
+
   app.get('/api/sdk/v1/wallet', async (req, res) => {
     context.operationalMetrics.increment('sdk.calls')
     try {
@@ -1245,6 +1297,11 @@ export function registerSdkRoutes(
 
       if (toolName === 'get_wallet_context') {
         res.json(await buildSdkWalletContextResponse({ context, auth }))
+        return
+      }
+
+      if (toolName === 'get_session') {
+        res.json(await buildSdkSessionResponse({ context, auth }))
         return
       }
 

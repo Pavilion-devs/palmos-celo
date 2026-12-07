@@ -12,7 +12,9 @@ const PACKAGE_ROOT = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 
 export type AgentTrustTier = 'new' | 'healthy' | 'trusted' | 'restricted'
 
-export type AgentSettlementMode = 'local-demo' | 'ows' | 'real-solana'
+// 'altana-celo': the agent acts from an Altana smart wallet on Celo through a session key
+// the owner granted (spend cap + allowlist + expiry, enforced on-chain). PLAN.md §3.
+export type AgentSettlementMode = 'local-demo' | 'ows' | 'real-solana' | 'altana-celo'
 
 export type AgentStatus =
   | 'draft'
@@ -41,7 +43,11 @@ export type AgentRecord = {
   walletState?: WalletLifecycleState
   signerProfileId?: string
   policyProfileId?: string
-  walletBackend?: 'runtime' | 'ows'
+  walletBackend?: 'runtime' | 'ows' | 'altana'
+  // Altana smart agentic wallet (EIP-7702) on Celo. The owner holds its admin key;
+  // PalmOS holds only the session key (see src/integrations/altana/sessionVault.ts).
+  altanaWalletAddress?: string
+  altanaChainId?: number
   owsWalletId?: string
   owsWalletName?: string
   owsApiKeyId?: string
@@ -66,7 +72,12 @@ export type AgentRecord = {
 export function isAgentSettlementMode(
   value: string | undefined,
 ): value is AgentSettlementMode {
-  return value === 'local-demo' || value === 'ows' || value === 'real-solana'
+  return (
+    value === 'local-demo' ||
+    value === 'ows' ||
+    value === 'real-solana' ||
+    value === 'altana-celo'
+  )
 }
 
 export function normalizeAgentSettlementMode(
